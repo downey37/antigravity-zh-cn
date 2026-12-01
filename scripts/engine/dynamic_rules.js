@@ -609,6 +609,12 @@ function createDynamicRules(helpers) {
     'google ai ultra 5x': 'Google AI Ultra 5x',
     'google ai ultra 20x': 'Google AI Ultra 20x',
     'google ai enterprise': 'Google AI Enterprise',
+    'ai plus': 'AI Plus',
+    'ai pro': 'AI Pro',
+    'ai ultra': 'AI Ultra',
+    'ai ultra 5x': 'AI Ultra 5x',
+    'ai ultra 20x': 'AI Ultra 20x',
+    'ai enterprise': 'AI Enterprise',
     'antigravity business': 'Antigravity Business',
     'gemini enterprise': 'Gemini Enterprise',
     'google workspace': 'Google Workspace',
@@ -620,11 +626,13 @@ function createDynamicRules(helpers) {
     'google ai ultra (promotional)': 'Google AI Ultra（促销版）',
     'google ai pro or above': 'Google AI Pro 或更高级别套餐',
     'google ai ultra 5x or above': 'Google AI Ultra 5x 或更高级别套餐',
+    'ai pro or above': 'AI Pro 或更高级别套餐',
+    'ai ultra 5x or above': 'AI Ultra 5x 或更高级别套餐',
     'pro or above': 'Pro 或更高级别套餐',
     'ultra 5x or above': 'Ultra 5x 或更高级别套餐'
   };
 
-  const KNOWN_TIER_TOKEN_RE = /^(?:(?:google\s+ai\s+)?(?:plus|pro|ultra(?:\s+(?:5x|20x))?|enterprise)|antigravity\s+business|gemini\s+enterprise|google\s+workspace|google\s+cloud(?:\s+(?:standard|enterprise))?|google\s+ai|free|enterprise|business|standard|5x|20x)(?:\s*\((?:trial|promotional)\))?$/i;
+  const KNOWN_TIER_TOKEN_RE = /^(?:(?:(?:google\s+)?ai\s+)?(?:plus|pro|ultra(?:\s+(?:5x|20x))?|enterprise)|antigravity\s+business|gemini\s+enterprise|google\s+workspace|google\s+cloud(?:\s+(?:standard|enterprise))?|google\s+ai|free|enterprise|business|standard|5x|20x)(?:\s*\((?:trial|promotional)\))?$/i;
 
   function translateTierToken(tok, hasUserOrPlanSuffix) {
     const t = String(tok || '').trim();
@@ -730,7 +738,7 @@ function createDynamicRules(helpers) {
     if (parts.length > 0 && parts.every((p) => KNOWN_TIER_TOKEN_RE.test(p))) {
       // 严格模式下防止孤立通用词（如 "available for free" / "requires standard"）误触发
       if (strict && !allowBare && !suffix && !prefix && parts.length === 1) {
-        if (!/^(?:google\s+ai|antigravity\s+business|gemini\s+enterprise|google\s+workspace|google\s+cloud|ultra\s+(?:5x|20x))/i.test(parts[0])) {
+        if (!/^(?:(?:google\s+)?ai\s+(?:plus|pro|ultra|enterprise)|google\s+ai|antigravity\s+business|gemini\s+enterprise|google\s+workspace|google\s+cloud|ultra\s+(?:5x|20x))/i.test(parts[0])) {
           return null;
         }
       }

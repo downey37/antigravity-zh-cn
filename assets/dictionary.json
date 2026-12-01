@@ -4005,6 +4005,12 @@
   "Upgrade to Google AI Ultra": "升级到 Google AI Ultra",
   "Upgrade to Google AI Ultra 5x": "升级到 Google AI Ultra 5x",
   "Upgrade to Google AI Ultra 20x": "升级到 Google AI Ultra 20x",
+  "Upgrade to AI Plus": "升级到 AI Plus",
+  "Upgrade to AI Pro": "升级到 AI Pro",
+  "Upgrade to AI Ultra": "升级到 AI Ultra",
+  "Upgrade to AI Ultra 5x": "升级到 AI Ultra 5x",
+  "Upgrade to AI Ultra 20x": "升级到 AI Ultra 20x",
+  "Upgrade to AI Enterprise": "升级到 AI Enterprise",
   "Claude Models": "Claude 模型",
   "Third-Party Models": "第三方模型",
   "Third-party models": "第三方模型",
@@ -4740,5 +4746,9 @@
   "Delete trigger": "删除触发器",
   "Waiting for tool permission approval — click Open in full conversation (↗) to approve": "正在等待工具权限批准 — 点击「在完整会话中打开 (↗)」以批准",
   "Applies to /btw and messages sent after this turn": "适用于 /btw 及本轮之后发送的消息",
-  "Applies to messages sent after this turn": "适用于本轮之后发送的消息"
+  "Applies to messages sent after this turn": "适用于本轮之后发送的消息",
+  "Upgrade for access": "升级以获取访问权限",
+  "Not available on your plan": "当前套餐不可用",
+  "(opens in your browser)": "（在浏览器中打开）",
+  ", not available, opens in your browser": "，当前套餐不可用，将在浏览器中打开"
 }
