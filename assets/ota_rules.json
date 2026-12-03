@@ -26,5 +26,19 @@
     "flags": "i",
     "replace": "更新于 $1 $2",
     "requireAscii": false
+  },
+  {
+    "id": "higher-limits-on-plan",
+    "pattern": "^Higher limits on\\s+(Google AI Ultra 20x|Google AI Ultra 5x|Google AI Ultra|Google AI Pro|Google AI Plus|AI Ultra 20x|AI Ultra 5x|AI Ultra|AI Pro|AI Plus|AI Enterprise)$",
+    "flags": "i",
+    "replace": "$1 享更高配额",
+    "requireAscii": true
+  },
+  {
+    "id": "n-hour-limit",
+    "pattern": "^(\\d+)[- ]hour\\s+limit$",
+    "flags": "i",
+    "replace": "$1 小时配额",
+    "requireAscii": true
   }
 ]

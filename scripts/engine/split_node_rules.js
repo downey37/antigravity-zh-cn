@@ -59,7 +59,11 @@ function translateSplitTextNode(node, val, parent) {
   if (val === ' (still loading\u2026)' || val === ' (still loading...)') return '（仍在加载...）';
 
   // 8. 模型配额剩余百分比拆分节点：{f} + "% left"
-  if (/^\s*%\s*left\s*$/i.test(val) && node.previousSibling && /^\d+(?:\.\d+)?$/.test((node.previousSibling.textContent || '').trim())) {
+  if (
+    /^\s*%\s*left\s*$/i.test(val) &&
+    ((node.previousSibling && /^\d+(?:\.\d+)?$/.test((node.previousSibling.textContent || '').trim())) ||
+      /^\s*\d+(?:\.\d+)?\s*%\s*left\s*$/i.test(parentText))
+  ) {
     return '% 剩余';
   }
 
@@ -451,6 +455,24 @@ function translateSplitTextNode(node, val, parent) {
   const filesChangedMatch = val.match(/^(\s*)files?\s+changed(\s*)$/i);
   if (filesChangedMatch && node.previousSibling && /^\d+$/.test((node.previousSibling.textContent || '').trim())) {
     return `${filesChangedMatch[1] || ' '}个文件已更改${filesChangedMatch[2]}`;
+  }
+
+  // 31. Feeds 清除重置按钮拆分节点："Reset (" + {d} + " cleared)"
+  if (
+    val === 'Reset (' &&
+    node.nextSibling &&
+    /^\d+$/.test((node.nextSibling.textContent || '').trim()) &&
+    /(?:cleared\)|已清除）)/.test(parentText)
+  ) {
+    return '重置（';
+  }
+  if (
+    val === ' cleared)' &&
+    node.previousSibling &&
+    /^\d+$/.test((node.previousSibling.textContent || '').trim()) &&
+    /(?:Reset \(|重置（)/.test(parentText)
+  ) {
+    return ' 条已清除）';
   }
 
   return null;

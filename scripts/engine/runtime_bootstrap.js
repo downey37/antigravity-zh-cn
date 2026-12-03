@@ -851,15 +851,15 @@ function antigravityI18nBootstrap(
       node &&
       node.nodeType === 1 &&
       node.matches &&
-      (node.matches('[data-testid="title-menu-bar-option"], [data-browser-occluder="true"], [data-testid="title-menu-bar"]') ||
-        (node.closest && node.closest('[data-testid="title-menu-bar"]')))
+      (node.matches('[data-testid="title-menu-bar-option"], [data-browser-occluder="true"], [data-testid="title-menu-bar"], [data-testid="app-logo-menu"], [data-testid="app-logo-menu-trigger"], [data-base-ui-portal]') ||
+        (node.closest && node.closest('[data-testid="title-menu-bar"], [data-testid="app-logo-menu"]')))
     );
   }
 
   function containsTitleMenuBar(node) {
     if (!node || node.nodeType !== 1) return false;
     if (isTitleMenuRelated(node)) return true;
-    return Boolean(node.querySelector && node.querySelector('[data-testid="title-menu-bar"]'));
+    return Boolean(node.querySelector && node.querySelector('[data-testid="title-menu-bar"], [data-testid="app-logo-menu-trigger"], [data-testid="app-logo-menu"]'));
   }
 
   const INJECTED_I18N_SELECTOR =
@@ -1203,9 +1203,12 @@ function antigravityI18nBootstrap(
       }
 
       if (node.matches) {
-        if (node.matches('[data-testid="title-menu-bar"]')) {
+        if (node.matches('[data-testid="title-menu-bar"], [data-testid="app-logo-menu-trigger"]')) {
           ensureTitleBarLangToggle(node);
-        } else if (node.matches('[data-testid="title-menu-bar-option"], [data-browser-occluder="true"]')) {
+        } else if (
+          node.matches('[data-testid="title-menu-bar-option"], [data-browser-occluder="true"], [data-testid="app-logo-menu"]') ||
+          (node.matches('[role="menuitem"]') && node.closest && node.closest('[data-testid="app-logo-menu"]'))
+        ) {
           ensureTitleBarOtaMenuItem(node);
         }
       }
@@ -1243,6 +1246,60 @@ function antigravityI18nBootstrap(
     }
     wrapper.appendChild(btn);
     return wrapper;
+  }
+
+  const APP_LOGO_MENU_ITEM_FALLBACK_CLASS =
+    'agy-overlay-item group w-full pr-2 pl-2 text-left text-compact cursor-pointer outline-none no-focus-ring transition-colors select-none flex items-center rounded-md py-1 gap-1.5 text-secondary-foreground focus:bg-secondary focus:text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground';
+
+  function dispatchEscapeToCloseMenu(el) {
+    try {
+      const targetDoc = (el && el.ownerDocument) || (typeof document !== 'undefined' ? document : null);
+      if (typeof KeyboardEvent === 'function' && targetDoc && typeof targetDoc.dispatchEvent === 'function') {
+        targetDoc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      }
+    } catch (_) {}
+  }
+
+  function makeAppLogoMenuItem(optEl, attrName, labelText, onClickFn) {
+    const item = document.createElement('div');
+    item.setAttribute('role', 'menuitem');
+    item.setAttribute('tabindex', '-1');
+    item.setAttribute(attrName, 'true');
+    let cls = (optEl && typeof optEl.className === 'string' && optEl.className.trim())
+      ? optEl.className
+      : APP_LOGO_MENU_ITEM_FALLBACK_CLASS;
+    if (!/\bhover:bg-secondary\b/.test(cls)) {
+      cls += ' hover:bg-secondary hover:text-foreground';
+    }
+    item.className = cls;
+    const span = document.createElement('span');
+    if (typeof document.createTextNode === 'function') {
+      span.appendChild(document.createTextNode(labelText));
+    } else {
+      span.textContent = labelText;
+    }
+    item.appendChild(span);
+    if (typeof item.addEventListener === 'function') {
+      item.addEventListener('pointerenter', () => {
+        setAttrIfChanged(item, 'data-highlighted', '');
+      });
+      item.addEventListener('pointerleave', () => {
+        removeAttrIfPresent(item, 'data-highlighted');
+      });
+      item.addEventListener('click', (ev) => {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        dispatchEscapeToCloseMenu(item);
+        onClickFn();
+      });
+      item.addEventListener('keydown', (ev) => {
+        if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+        if (typeof ev.preventDefault === 'function') ev.preventDefault();
+        if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        dispatchEscapeToCloseMenu(item);
+        onClickFn();
+      });
+    }
+    return item;
   }
 
   function setAttrIfChanged(el, attr, val) {
@@ -1362,6 +1419,50 @@ function antigravityI18nBootstrap(
     } catch (_) {}
   }
 
+  function resolveLogoMenuToggleHost(trigger) {
+    if (!trigger || trigger.nodeType !== 1) return null;
+    const p1 = trigger.parentElement || null;
+    const p2 = p1 && p1.parentElement ? p1.parentElement : null;
+    const bodyEl = typeof document !== 'undefined' ? document.body : null;
+    const docEl = typeof document !== 'undefined' ? document.documentElement : null;
+    if (
+      p2 &&
+      p2.nodeType === 1 &&
+      p2 !== bodyEl &&
+      p2 !== docEl &&
+      p2.id !== 'root' &&
+      ((typeof p2.className === 'string' && p2.className.indexOf('left-0') !== -1) ||
+        (p2.children && p2.children.length >= 2))
+    ) {
+      return p2;
+    }
+    return p1;
+  }
+
+  function hasConnectedClassicTitleBarToggle() {
+    if (
+      cachedTitleBarToggle &&
+      cachedTitleBarToggle.isConnected !== false &&
+      cachedTitleBarToggle.closest &&
+      cachedTitleBarToggle.closest('[data-testid="title-menu-bar"]')
+    ) {
+      return true;
+    }
+    if (typeof document === 'undefined') return false;
+    const queryRoot = (document.documentElement && typeof document.documentElement.querySelectorAll === 'function')
+      ? document.documentElement
+      : (typeof document.querySelectorAll === 'function' ? document : null);
+    if (!queryRoot) return false;
+    const existing = queryRoot.querySelectorAll('[data-antigravity-i18n-titlebar-toggle="true"]');
+    for (let i = 0; i < existing.length; i++) {
+      const el = existing[i];
+      if (el && el.isConnected !== false && el.closest && el.closest('[data-testid="title-menu-bar"]')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function ensureTitleBarLangToggle(rootEl) {
     if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
     const otaBridge = typeof window !== 'undefined' ? window.antigravityI18nOta : null;
@@ -1375,14 +1476,36 @@ function antigravityI18nBootstrap(
     ensureTitleBarToggleStyles();
 
     const bars = [];
+    const seenBars = new Set();
+    const pushBar = (el) => {
+      if (el && el.nodeType === 1 && !seenBars.has(el)) {
+        seenBars.add(el);
+        bars.push(el);
+      }
+    };
     if (rootEl && rootEl.nodeType === 1) {
       if (rootEl.matches && rootEl.matches('[data-testid="title-menu-bar"]')) {
-        bars.push(rootEl);
+        pushBar(rootEl);
       } else if (rootEl.closest && rootEl.closest('[data-testid="title-menu-bar"]')) {
-        bars.push(rootEl.closest('[data-testid="title-menu-bar"]'));
+        pushBar(rootEl.closest('[data-testid="title-menu-bar"]'));
       } else if (rootEl.querySelectorAll) {
         const found = rootEl.querySelectorAll('[data-testid="title-menu-bar"]');
-        for (let i = 0; i < found.length; i++) bars.push(found[i]);
+        for (let i = 0; i < found.length; i++) pushBar(found[i]);
+      }
+
+      if (bars.length === 0 && !hasConnectedClassicTitleBarToggle()) {
+        const triggers = [];
+        if (rootEl.matches && rootEl.matches('[data-testid="app-logo-menu-trigger"]')) {
+          triggers.push(rootEl);
+        } else if (rootEl.closest && rootEl.closest('[data-testid="app-logo-menu-trigger"]')) {
+          triggers.push(rootEl.closest('[data-testid="app-logo-menu-trigger"]'));
+        } else if (rootEl.querySelectorAll) {
+          const foundTriggers = rootEl.querySelectorAll('[data-testid="app-logo-menu-trigger"]');
+          for (let i = 0; i < foundTriggers.length; i++) triggers.push(foundTriggers[i]);
+        }
+        for (let i = 0; i < triggers.length; i++) {
+          pushBar(resolveLogoMenuToggleHost(triggers[i]));
+        }
       }
     }
 
@@ -1559,6 +1682,19 @@ function antigravityI18nBootstrap(
     for (let i = 0; i < titleToggles.length; i++) updateTitleBarToggleVisuals(titleToggles[i]);
   }
 
+  function isUpdateMenuLabel(label) {
+    return (
+      label === '检查更新' ||
+      label === 'Check for Updates' ||
+      label === '正在检查更新...' ||
+      label === 'Checking for Updates...' ||
+      label === '正在下载更新...' ||
+      label === 'Downloading Update...' ||
+      label === '重启以更新' ||
+      label === 'Restart to Update'
+    );
+  }
+
   function ensureTitleBarOtaMenuItem(rootEl) {
     if (
       typeof document === 'undefined' ||
@@ -1569,6 +1705,12 @@ function antigravityI18nBootstrap(
     }
     const otaBridge = window.antigravityI18nOta;
     if (typeof otaBridge.checkForUpdates !== 'function') return;
+    const triggerOtaCheck = () => {
+      try {
+        Promise.resolve(otaBridge.checkForUpdates()).catch(() => {});
+      } catch (_) {}
+    };
+    const otaLabel = I18N_ENABLED ? '检查汉化更新' : 'Check i18n Updates';
 
     const candidates = [];
     if (rootEl && rootEl.nodeType === 1) {
@@ -1586,16 +1728,7 @@ function antigravityI18nBootstrap(
         continue;
       }
       const label = (optBtn.textContent || '').trim();
-      if (
-        label !== '检查更新' &&
-        label !== 'Check for Updates' &&
-        label !== '正在检查更新...' &&
-        label !== 'Checking for Updates...' &&
-        label !== '正在下载更新...' &&
-        label !== 'Downloading Update...' &&
-        label !== '重启以更新' &&
-        label !== 'Restart to Update'
-      ) {
+      if (!isUpdateMenuLabel(label)) {
         continue;
       }
       const itemWrapper = optBtn.parentElement;
@@ -1608,17 +1741,65 @@ function antigravityI18nBootstrap(
       const otaWrapper = makeTitleMenuButton(
         optBtn,
         'data-antigravity-i18n-ota-item',
-        I18N_ENABLED ? '检查汉化更新' : 'Check i18n Updates',
-        () => {
-          try {
-            Promise.resolve(otaBridge.checkForUpdates()).catch(() => {});
-          } catch (_) {}
-        }
+        otaLabel,
+        triggerOtaCheck
       );
       if (itemWrapper.nextSibling) {
         menuPopup.insertBefore(otaWrapper, itemWrapper.nextSibling);
       } else {
         menuPopup.appendChild(otaWrapper);
+      }
+    }
+
+    const logoMenus = [];
+    const seenMenus = new Set();
+    const pushLogoMenu = (el) => {
+      if (el && el.nodeType === 1 && !seenMenus.has(el)) {
+        seenMenus.add(el);
+        logoMenus.push(el);
+      }
+    };
+    if (rootEl && rootEl.nodeType === 1) {
+      if (rootEl.matches && rootEl.matches('[data-testid="app-logo-menu"]')) {
+        pushLogoMenu(rootEl);
+      } else if (rootEl.closest && rootEl.closest('[data-testid="app-logo-menu"]')) {
+        pushLogoMenu(rootEl.closest('[data-testid="app-logo-menu"]'));
+      } else if (rootEl.querySelectorAll) {
+        const foundMenus = rootEl.querySelectorAll('[data-testid="app-logo-menu"]');
+        for (let i = 0; i < foundMenus.length; i++) pushLogoMenu(foundMenus[i]);
+      }
+    }
+
+    for (let i = 0; i < logoMenus.length; i++) {
+      const menuEl = logoMenus[i];
+      if (menuEl.querySelector && menuEl.querySelector('[data-antigravity-i18n-ota-item="true"]')) {
+        continue;
+      }
+      const menuItems = menuEl.querySelectorAll ? menuEl.querySelectorAll('[role="menuitem"]') : [];
+      for (let j = 0; j < menuItems.length; j++) {
+        const optEl = menuItems[j];
+        if (!optEl) continue;
+        if (optEl.getAttribute && optEl.getAttribute('data-antigravity-i18n-ota-item') === 'true') {
+          continue;
+        }
+        const label = (optEl.textContent || '').trim();
+        if (!isUpdateMenuLabel(label)) {
+          continue;
+        }
+        const groupEl = optEl.parentElement;
+        if (!groupEl) continue;
+        const otaItem = makeAppLogoMenuItem(
+          optEl,
+          'data-antigravity-i18n-ota-item',
+          otaLabel,
+          triggerOtaCheck
+        );
+        if (optEl.nextSibling) {
+          groupEl.insertBefore(otaItem, optEl.nextSibling);
+        } else {
+          groupEl.appendChild(otaItem);
+        }
+        break;
       }
     }
   }

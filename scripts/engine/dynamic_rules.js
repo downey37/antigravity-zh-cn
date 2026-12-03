@@ -238,6 +238,8 @@ function createDynamicRules(helpers) {
     if (low === 'daily') return '每日配额';
     const hourMatch = low.match(/^(\d+)-hour$/);
     if (hourMatch) return `${hourMatch[1]} 小时配额`;
+    const dayMatch = low.match(/^(\d+)-day$/);
+    if (dayMatch) return `${dayMatch[1]} 天配额`;
     return String(kind || '').trim();
   }
 
@@ -1769,6 +1771,8 @@ function createDynamicRules(helpers) {
       return `你已达到${kindZh}上限，将在${prefixSpaceIfAscii(translateDuration(d))}后${resetVerb}。${translateQuotaTail(tail)}`.trim();
     }],
     [/^You have hit your\s+(weekly|monthly|daily|\d+-hour)\s+limit(?:\.(?:\s+(.*))?|$)/i, (_, kind, tail) => `你已达到${prefixSpaceIfAscii(translateLimitKind(kind))}上限。${translateQuotaTail(tail)}`.trim()],
+    [/^You have not used any of your\s+(weekly|monthly|daily|\d+-hour|\d+-day)\s+limit\.?$/i, (_, kind) => `你尚未使用任何${prefixSpaceIfAscii(translateLimitKind(kind))}。`],
+    [/^(\d+)[- ]hour\s+limit$/i, '$1 小时配额'],
     [/^(.+?)\s+(Weekly|Daily|Monthly|Five[- ]Hour|(\d+)-hour)\s+Limit(\s+Remaining)?$/i, (_, model, kind, hours, rem) => {
       const low = kind.toLowerCase();
       const tail = rem ? '剩余配额' : '配额';
@@ -1780,13 +1784,49 @@ function createDynamicRules(helpers) {
       return `${model.trim()} ${suffix}`;
     }],
     [/^(\d+)\s*([smhd])\s+limit$/i, (_, n, u) => `${n} ${({ s: '秒', m: '分钟', h: '小时', d: '天' }[u.toLowerCase()] || u)}配额`],
-    [/^(?:(Daily|Weekly)|(\d+)\s*([smhd]))\s+limit,\s*resets in\s+(.+)$/i, (_, kind, n, u, d) => {
-      const limitLabel = kind
-        ? (kind.toLowerCase() === 'daily' ? '每日配额' : '每周配额')
-        : `${n} ${({ s: '秒', m: '分钟', h: '小时', d: '天' }[u.toLowerCase()] || u)}配额`;
+    [/^(.+?),\s*resets in\s+(.+)$/i, (_, headRaw, d) => {
+      const head = headRaw.trim();
+      let headZh = lookupExact(head, normalizeKey(head));
+      if (!headZh) {
+        const shortM = head.match(/^(\d+)\s*([smhd])\s+limit$/i);
+        if (shortM) {
+          headZh = `${shortM[1]} ${({ s: '秒', m: '分钟', h: '小时', d: '天' }[shortM[2].toLowerCase()] || shortM[2])}配额`;
+        }
+      }
+      if (!headZh) {
+        const longPrefixM = head.match(/^(.+?)\s+(Weekly|Daily|Monthly|Five[- ]Hour|(\d+)[- ]hour)\s+Limit(\s+Remaining)?$/i);
+        if (longPrefixM) {
+          const low = longPrefixM[2].toLowerCase();
+          const tail = longPrefixM[4] ? '剩余配额' : '配额';
+          const suffix = low === 'weekly' ? `每周${tail}`
+            : low === 'daily' ? `每日${tail}`
+            : low === 'monthly' ? `每月${tail}`
+            : low.startsWith('five') ? `5 小时${tail}`
+            : `${longPrefixM[3]} 小时${tail}`;
+          headZh = `${longPrefixM[1].trim()} ${suffix}`;
+        }
+      }
+      if (!headZh) {
+        const bareLongM = head.match(/^(Weekly|Daily|Monthly|Five[- ]Hour|(\d+)[- ]hour)\s+Limit(\s+Remaining)?$/i);
+        if (bareLongM) {
+          const low = bareLongM[1].toLowerCase();
+          const tail = bareLongM[3] ? '剩余配额' : '配额';
+          headZh = low === 'weekly' ? `每周${tail}`
+            : low === 'daily' ? `每日${tail}`
+            : low === 'monthly' ? `每月${tail}`
+            : low.startsWith('five') ? `5 小时${tail}`
+            : `${bareLongM[2]} 小时${tail}`;
+        }
+      }
+      if (!headZh) headZh = head;
       const timeText = /^<\s*1\s*m$/i.test(d.trim()) ? '1 分钟内' : `${translateDuration(d)} 后`;
-      return `${limitLabel}，将在 ${timeText}重置`;
+      return `${headZh}，将在 ${timeText}重置`;
     }],
+    [/^Higher limits on\s+(.+)$/i, (m, plan) => {
+      const translated = translatePlanOrAudience(plan, 'allowBare');
+      return translated ? `${translated} 享更高配额` : m;
+    }],
+    [/^(.+?)\s+Quota$/i, (m, base) => KNOWN_MODEL_PREFIX_RE.test(base.trim()) ? `${base.trim()} 配额` : m],
     [/^(\d+(?:\.\d+)?)%\s+left$/i, '$1% 剩余'],
     [/^Resets in\s+(.+)$/i, (_, d) => /^<\s*1\s*m$/i.test(d.trim()) ? '将在 1 分钟内重置' : `将在 ${translateDuration(d)} 后重置`],
     [/^Work locally on\s+(.+)$/i, '在本地操作：$1'],

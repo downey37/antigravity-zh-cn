@@ -218,6 +218,30 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
     ['Upgrade to AI Ultra.', '升级到 AI Ultra。'],
     ['You can upgrade to AI Ultra to receive higher rate limits.', '你可以升级到 AI Ultra 以获取更高的请求速率上限。'],
     ['Upgrade for access', '升级以获取访问权限'],
+    ['Higher limits on AI Ultra', 'AI Ultra 享更高配额'],
+    ['Higher limits on AI Pro', 'AI Pro 享更高配额'],
+    ['Higher limits on AI Ultra 20x', 'AI Ultra 20x 享更高配额'],
+    ['Start paid Pro for Argon & Neon', '开通付费 Pro 使用 Argon & Neon'],
+    ['Upgrade for highest rate limits', '升级享最高速率上限'],
+    ['Starter Quota', '入门配额'],
+    ['View plan', '查看套餐'],
+    ['5-hour limit', '5 小时配额'],
+    ['24-hour limit', '24 小时配额'],
+    ['Monthly limit', '每月配额'],
+    ['You have not used any of your daily limit.', '你尚未使用任何每日配额。'],
+    ['Gemini 4 Neon Quota', 'Gemini 4 Neon 配额'],
+    ['Daily limit, resets in 4h 30m', '每日配额，将在 4 小时 30 分钟 后重置'],
+    ['5h limit, resets in <1m', '5 小时配额，将在 1 分钟内重置'],
+    ['Five Hour Limit Remaining, resets in 3h 13m', '5 小时剩余配额，将在 3 小时 13 分钟 后重置'],
+    ['5-hour limit, resets in 2h 15m', '5 小时配额，将在 2 小时 15 分钟 后重置'],
+    ['Monthly limit, resets in 12d', '每月配额，将在 12 天 后重置'],
+    ['Gemini 4 Neon, resets in 4h 30m', 'Gemini 4 Neon，将在 4 小时 30 分钟 后重置'],
+    ['Search settings', '搜索设置'],
+    ['Fork in Current Folder', '在当前文件夹中创建分支'],
+    ['Hide from Sidebar', '从侧栏隐藏'],
+    ['Network secrets', '网络密钥'],
+    ['Org recommended', '组织推荐'],
+    ['Administrator access (UAC)', '管理员权限 (UAC)'],
     ['Not available on your plan', '当前套餐不可用'],
     [' (opens in your browser)', ' （在浏览器中打开）'],
     [', not available, opens in your browser', '，当前套餐不可用，将在浏览器中打开'],
@@ -1572,6 +1596,22 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   const fcText = makeTextNode('files changed');
   makeEl({ tag: 'SPAN', children: [fcNum, fcText] });
   assert.strictEqual(api.SPLIT_TEXT_TRANSLATOR(fcText, 'files changed', fcText.parentElement), ' 个文件已更改');
+
+  // % left split-node (normal sibling & parentText fallback) + Feeds Reset (N cleared)
+  const pctNum = makeEl({ tag: 'SPAN', text: '85' });
+  const pctText = makeTextNode('% left');
+  const pctParent = makeEl({ tag: 'SPAN', children: [pctNum, pctText] });
+  assert.strictEqual(api.SPLIT_TEXT_TRANSLATOR(pctText, '% left', pctParent), '% 剩余');
+  const pctFallbackText = makeTextNode('% left');
+  const pctFallbackParent = makeEl({ tag: 'SPAN', text: '85% left' });
+  assert.strictEqual(api.SPLIT_TEXT_TRANSLATOR(pctFallbackText, '% left', pctFallbackParent), '% 剩余');
+
+  const resetOpen = makeTextNode('Reset (');
+  const resetNum = makeTextNode('3');
+  const resetClose = makeTextNode(' cleared)');
+  const resetBtn = makeEl({ tag: 'BUTTON', children: [resetOpen, resetNum, resetClose] });
+  assert.strictEqual(api.SPLIT_TEXT_TRANSLATOR(resetOpen, 'Reset (', resetBtn), '重置（');
+  assert.strictEqual(api.SPLIT_TEXT_TRANSLATOR(resetClose, ' cleared)', resetBtn), ' 条已清除）');
 
   const zhStart = performance.now();
   for (let i = 0; i < 1000; i++) {

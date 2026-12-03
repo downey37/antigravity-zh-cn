@@ -545,6 +545,173 @@ function runDomLifecycleVerification(i18nCode) {
   enBarToggles[0]._listeners.click[0]({ stopPropagation() {} });
   assert.strictEqual(sandboxEn.window.__antigravityIsI18nEnabled(), true);
   assert.strictEqual(labelTextEn.nodeValue, '设置', 'Clicking [中 | EN] from English startup must translate UI immediately');
+
+  // 14. v2.37.0 windows-titlebar-redesign (app-logo-menu-trigger + Base UI portal app-logo-menu)
+  const buildRedesignSandbox = (initialEnabled) => {
+    const { DomNode: DN, DomElement: DE, makeText: MT } = createMockDomEnv();
+    const hEl = new DE('HTML');
+    hEl.isConnected = true;
+    const bEl = new DE('BODY');
+    hEl.appendChild(bEl);
+    const rEl = new DE('DIV');
+    rEl.id = 'root';
+    bEl.appendChild(rEl);
+    let otaCalls = 0;
+    const escEvents = [];
+    const sb = {
+      console, setTimeout, clearTimeout,
+      Node: DN,
+      Element: DE,
+      KeyboardEvent: function (type, init) { this.type = type; Object.assign(this, init || {}); },
+      NodeFilter: { SHOW_TEXT: 4, SHOW_ELEMENT: 1 },
+      MutationObserver: class { observe() {} },
+      requestAnimationFrame: (cb) => { cb(); return 1; },
+      window: {
+        ...(typeof initialEnabled === 'boolean' ? { __ANTIGRAVITY_I18N_INITIAL_ENABLED__: initialEnabled } : {}),
+        location: { protocol: 'app:' },
+        history: {},
+        addEventListener() {},
+        antigravityI18nOta: {
+          checkForUpdates: () => { otaCalls++; return Promise.resolve({ status: 'up_to_date' }); },
+          toggleLanguage: () => {
+            const next = sb.window.__antigravitySetI18nEnabled(!sb.window.__antigravityIsI18nEnabled());
+            return Promise.resolve({ enabled: next });
+          }
+        }
+      },
+      location: { protocol: 'app:' },
+      document: {
+        readyState: 'complete',
+        title: 'Antigravity',
+        documentElement: hEl,
+        body: bEl,
+        createElement: (tag) => new DE(String(tag).toUpperCase()),
+        createTextNode: (val) => MT(val),
+        dispatchEvent: (ev) => { escEvents.push(ev); },
+        querySelectorAll: (sel) => hEl.querySelectorAll(sel),
+        addEventListener: () => {}
+      }
+    };
+    sb.window.document = sb.document;
+    vm.runInNewContext(i18nCode, sb);
+    return { sb, hEl, bEl, rEl, DE, MT, getOtaCalls: () => otaCalls, escEvents };
+  };
+
+  const rZh = buildRedesignSandbox();
+  const maHost = new rZh.DE('DIV');
+  maHost.className = 'absolute left-0 top-0 flex items-center shrink-0 z-50';
+  const logoWrap = new rZh.DE('DIV');
+  logoWrap.className = 'flex items-center pl-2';
+  const logoTrigger = new rZh.DE('BUTTON');
+  logoTrigger.setAttribute('data-testid', 'app-logo-menu-trigger');
+  logoTrigger.setAttribute('aria-label', 'Application Menu');
+  logoWrap.appendChild(logoTrigger);
+  const navCluster = new rZh.DE('DIV');
+  navCluster.className = 'flex items-center gap-1';
+  const searchBtn = new rZh.DE('BUTTON');
+  searchBtn.setAttribute('data-testid', 'sidebar-search-button');
+  navCluster.appendChild(searchBtn);
+  maHost.appendChild(logoWrap);
+  maHost.appendChild(navCluster);
+  rZh.rEl.appendChild(maHost);
+
+  const redesignToggles = maHost.querySelectorAll('[data-antigravity-i18n-titlebar-toggle="true"]');
+  assert.strictEqual(redesignToggles.length, 1, 'v2.37.0 header ma container must inject [中 | EN] toggle pill');
+  assert.strictEqual(maHost.children.length, 3, 'Toggle wrap must be appended after navCluster inside maHost');
+  assert.strictEqual(redesignToggles[0].getAttribute('data-lang'), 'zh');
+  assert.strictEqual(rZh.hEl.querySelectorAll('[data-antigravity-i18n-titlebar-style="true"]').length, 1);
+
+  const basePortal = new rZh.DE('DIV');
+  basePortal.setAttribute('data-base-ui-portal', 'true');
+  const logoMenu = new rZh.DE('DIV');
+  logoMenu.setAttribute('data-testid', 'app-logo-menu');
+  logoMenu.setAttribute('role', 'menu');
+  const menuGroup = new rZh.DE('DIV');
+  menuGroup.setAttribute('role', 'group');
+  const verPres = new rZh.DE('DIV');
+  verPres.setAttribute('role', 'presentation');
+  const verPresText = rZh.MT('Version 2.37.0');
+  verPres.appendChild(verPresText);
+  const checkItem = new rZh.DE('DIV');
+  checkItem.setAttribute('role', 'menuitem');
+  checkItem.className = 'agy-overlay-item group w-full pr-2 pl-2 cursor-pointer data-[highlighted]:bg-secondary data-[highlighted]:text-foreground';
+  const checkItemText = rZh.MT('Check for Updates');
+  checkItem.appendChild(checkItemText);
+  menuGroup.appendChild(verPres);
+  menuGroup.appendChild(checkItem);
+  logoMenu.appendChild(menuGroup);
+  basePortal.appendChild(logoMenu);
+  rZh.bEl.appendChild(basePortal);
+
+  assert.strictEqual(verPresText.nodeValue, '版本 2.37.0');
+  assert.strictEqual(checkItemText.nodeValue, '检查更新');
+  const injectedLogoOta = logoMenu.querySelectorAll('[data-antigravity-i18n-ota-item="true"]');
+  assert.strictEqual(injectedLogoOta.length, 1, 'app-logo-menu must inject exactly one 检查汉化更新 menuitem');
+  const otaMenuItem = injectedLogoOta[0];
+  assert.strictEqual(otaMenuItem.getAttribute('role'), 'menuitem');
+  assert.strictEqual(otaMenuItem.textContent, '检查汉化更新');
+  assert.strictEqual(menuGroup.children.length, 3);
+  assert.strictEqual(menuGroup.children[2], otaMenuItem);
+
+  otaMenuItem._listeners.pointerenter[0]({});
+  assert.strictEqual(otaMenuItem.getAttribute('data-highlighted'), '');
+  otaMenuItem._listeners.pointerleave[0]({});
+  assert.strictEqual(otaMenuItem.getAttribute('data-highlighted'), null);
+
+  otaMenuItem._listeners.click[0]({ stopPropagation() {} });
+  assert.strictEqual(rZh.getOtaCalls(), 1);
+  assert.strictEqual(rZh.escEvents.some((e) => e.key === 'Escape'), true);
+
+  let enterPrevented = false;
+  otaMenuItem._listeners.keydown[0]({ key: 'Enter', preventDefault() { enterPrevented = true; }, stopPropagation() {} });
+  assert.strictEqual(enterPrevented, true);
+  assert.strictEqual(rZh.getOtaCalls(), 2);
+
+  redesignToggles[0]._listeners.click[0]({ stopPropagation() {} });
+  assert.strictEqual(rZh.sb.window.__antigravityIsI18nEnabled(), false);
+  assert.strictEqual(verPresText.nodeValue, 'Version 2.37.0');
+  assert.strictEqual(checkItemText.nodeValue, 'Check for Updates');
+  assert.strictEqual(otaMenuItem.textContent, 'Check i18n Updates');
+
+  redesignToggles[0]._listeners.click[0]({ stopPropagation() {} });
+  assert.strictEqual(rZh.sb.window.__antigravityIsI18nEnabled(), true);
+  assert.strictEqual(verPresText.nodeValue, '版本 2.37.0');
+  assert.strictEqual(checkItemText.nodeValue, '检查更新');
+  assert.strictEqual(otaMenuItem.textContent, '检查汉化更新');
+
+  // Persisted English startup with v2.37.0 redesign header & app-logo-menu
+  const rEn = buildRedesignSandbox(false);
+  const maHostEn = new rEn.DE('DIV');
+  maHostEn.className = 'absolute left-0 top-0 flex items-center shrink-0 z-50';
+  const logoWrapEn = new rEn.DE('DIV');
+  const logoTriggerEn = new rEn.DE('BUTTON');
+  logoTriggerEn.setAttribute('data-testid', 'app-logo-menu-trigger');
+  logoWrapEn.appendChild(logoTriggerEn);
+  const navEn = new rEn.DE('DIV');
+  maHostEn.appendChild(logoWrapEn);
+  maHostEn.appendChild(navEn);
+  rEn.rEl.appendChild(maHostEn);
+  const enRedesignToggles = maHostEn.querySelectorAll('[data-antigravity-i18n-titlebar-toggle="true"]');
+  assert.strictEqual(enRedesignToggles.length, 1, 'v2.37.0 English startup must still inject [中 | EN] toggle');
+  assert.strictEqual(enRedesignToggles[0].getAttribute('data-lang'), 'en');
+
+  const basePortalEn = new rEn.DE('DIV');
+  basePortalEn.setAttribute('data-base-ui-portal', 'true');
+  const logoMenuEn = new rEn.DE('DIV');
+  logoMenuEn.setAttribute('data-testid', 'app-logo-menu');
+  logoMenuEn.setAttribute('role', 'menu');
+  const menuGroupEn = new rEn.DE('DIV');
+  menuGroupEn.setAttribute('role', 'group');
+  const checkItemEn = new rEn.DE('DIV');
+  checkItemEn.setAttribute('role', 'menuitem');
+  checkItemEn.appendChild(rEn.MT('Check for Updates'));
+  menuGroupEn.appendChild(checkItemEn);
+  logoMenuEn.appendChild(menuGroupEn);
+  basePortalEn.appendChild(logoMenuEn);
+  rEn.bEl.appendChild(basePortalEn);
+  const enLogoOta = logoMenuEn.querySelectorAll('[data-antigravity-i18n-ota-item="true"]');
+  assert.strictEqual(enLogoOta.length, 1, 'v2.37.0 English startup must inject Check i18n Updates into app-logo-menu');
+  assert.strictEqual(enLogoOta[0].textContent, 'Check i18n Updates');
 }
 
 function runMutationConvergenceVerification(i18nCode) {
@@ -1037,6 +1204,32 @@ function runMutationConvergenceVerification(i18nCode) {
   closePopup.removeAttribute('data-open');
   flushMutations();
   assert.strictEqual(popupProbeChecks, 0, 'Removing data-open on dialog close must treat element as hidden and not re-walk subtree');
+
+  // 8.5 v2.37.0 app-logo-menu portal converges under live MutationObserver without duplicate injection
+  const liveLogoPortal = new DomElement('DIV');
+  liveLogoPortal.setAttribute('data-base-ui-portal', 'true');
+  const liveLogoMenu = new DomElement('DIV');
+  liveLogoMenu.setAttribute('data-testid', 'app-logo-menu');
+  liveLogoMenu.setAttribute('role', 'menu');
+  const liveLogoGroup = new DomElement('DIV');
+  liveLogoGroup.setAttribute('role', 'group');
+  const liveLogoVer = new DomElement('DIV');
+  liveLogoVer.setAttribute('role', 'presentation');
+  const liveLogoVerText = createLiveText('Version 2.37.0');
+  liveLogoVer.appendChild(liveLogoVerText);
+  const liveLogoUpd = new DomElement('DIV');
+  liveLogoUpd.setAttribute('role', 'menuitem');
+  const liveLogoUpdText = createLiveText('Check for Updates');
+  liveLogoUpd.appendChild(liveLogoUpdText);
+  liveLogoGroup.appendChild(liveLogoVer);
+  liveLogoGroup.appendChild(liveLogoUpd);
+  liveLogoMenu.appendChild(liveLogoGroup);
+  liveLogoPortal.appendChild(liveLogoMenu);
+  body.appendChild(liveLogoPortal);
+  assert(flushMutations() <= 2, 'app-logo-menu portal must converge within <= 2 ticks');
+  assert.strictEqual(liveLogoVerText.nodeValue, '版本 2.37.0');
+  assert.strictEqual(liveLogoUpdText.nodeValue, '检查更新');
+  assert.strictEqual(liveLogoMenu.querySelectorAll('[data-antigravity-i18n-ota-item="true"]').length, 1);
 
   // 9. Live MO + OTA hot-reload + [中 | EN] toggle preserves split nodes & converges
   const otaSettingsSpan = new DomElement('SPAN');
