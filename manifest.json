@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "packVersion": "2026.12.03.045255",
+  "builtAt": "2026-12-03T04:52:55.057Z",
+  "engineVersion": "0.7.0",
+  "minEngineVersion": "0.3.0",
+  "packFile": "dict-pack.json",
+  "sha256": "9f08c02dd12e317b5550766856af932eefce8f5772d7e0c8c2fe15bd43792a48",
+  "dictCount": 4891,
+  "attrCount": 487,
+  "ruleCount": 6,
+  "releaseUrl": "https://github.com/downey37/antigravity-zh-cn/releases/latest",
+  "notes": "feat(i18n): support v2.37.0 app-logo-menu OTA/toggle injection and localize usage quota & new UI"
+}
