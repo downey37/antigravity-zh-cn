@@ -485,5 +485,12 @@
   "Add reaction": "添加表情回应",
   "Mark done": "标记为完成",
   "Agents Options": "智能体选项",
-  "Paste a single KEY=VALUE line or fill fields below": "粘贴单行 KEY=VALUE 或填写下方字段"
+  "Paste a single KEY=VALUE line or fill fields below": "粘贴单行 KEY=VALUE 或填写下方字段",
+  "Hide Seasonal Touches": "隐藏季节点缀",
+  "Show Seasonal Touches": "显示季节点缀",
+  "Gemini API key": "Gemini API 密钥",
+  "Enter API key": "输入 API 密钥",
+  "Show API key": "显示 API 密钥",
+  "Hide API key": "隐藏 API 密钥",
+  "Delete key": "删除密钥"
 }

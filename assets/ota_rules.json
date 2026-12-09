@@ -40,5 +40,33 @@
     "flags": "i",
     "replace": "$1 小时配额",
     "requireAscii": true
+  },
+  {
+    "id": "saved-gemini-api-key-ending",
+    "pattern": "^Saved Gemini API key ending in (.+)$",
+    "flags": "i",
+    "replace": "已保存的 Gemini API 密钥（尾号 $1）",
+    "requireAscii": true
+  },
+  {
+    "id": "changes-take-effect-relaunch",
+    "pattern": "^Changes take effect after relaunching (.+)\\.$",
+    "flags": "i",
+    "replace": "更改将在重启 $1 后生效。",
+    "requireAscii": true
+  },
+  {
+    "id": "failed-to-relaunch-app",
+    "pattern": "^Failed to relaunch (.+)\\. Please relaunch manually\\.$",
+    "flags": "i",
+    "replace": "重启 $1 失败，请手动重启。",
+    "requireAscii": true
+  },
+  {
+    "id": "gemini-api-key-max-length",
+    "pattern": "^Gemini API key exceeds maximum length of (\\d+) bytes$",
+    "flags": "i",
+    "replace": "Gemini API 密钥长度超过 $1 字节上限",
+    "requireAscii": true
   }
 ]

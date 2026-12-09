@@ -1613,6 +1613,43 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   assert.strictEqual(api.SPLIT_TEXT_TRANSLATOR(resetOpen, 'Reset (', resetBtn), '重置（');
   assert.strictEqual(api.SPLIT_TEXT_TRANSLATOR(resetClose, ' cleared)', resetBtn), ' 条已清除）');
 
+  // Seasonal Touches / Holiday Snow overlay & Appearance settings
+  assert.strictEqual(api.translateString('Hide Seasonal Touches'), '隐藏季节点缀');
+  assert.strictEqual(api.translateString('Show Seasonal Touches'), '显示季节点缀');
+  assert.strictEqual(api.translateString('hide snow'), '隐藏飘雪');
+  assert.strictEqual(api.translateString('show snow'), '显示飘雪');
+  assert.strictEqual(api.translateString('Seasonal touches'), '季节点缀');
+  assert.strictEqual(api.translateString('Small holiday details through Jan 1'), '持续至 1 月 1 日的节日小细节');
+  assert.strictEqual(api.translateString('Agent emotes'), '智能体表情动画');
+  assert.strictEqual(api.translateString('Play hover and status emotes on agent avatars'), '在智能体头像上播放悬停与状态表情动画');
+  assert.strictEqual(api.translateString('Appears larger on mobile'), '在移动端显示更大');
+
+  // Models -> API Keys (Gemini API Key) & model selector BYOK hints
+  assert.strictEqual(api.translateString('API Keys'), 'API 密钥');
+  assert.strictEqual(api.translateString('Gemini API Key'), 'Gemini API 密钥');
+  assert.strictEqual(api.translateString('your Google AI Studio key'), '你的 Google AI Studio 密钥');
+  assert.strictEqual(
+    api.translateString(' to use Gemini models at API pricing for chats on this computer.'),
+    ' 即可在此电脑的对话中按 API 计费使用 Gemini 模型。'
+  );
+  assert.strictEqual(api.translateString('Enter API key'), '输入 API 密钥');
+  assert.strictEqual(api.translateString('Show API key'), '显示 API 密钥');
+  assert.strictEqual(api.translateString('Hide API key'), '隐藏 API 密钥');
+  assert.strictEqual(api.translateString('Delete key'), '删除密钥');
+  assert.strictEqual(api.translateString('Saved Gemini API key'), '已保存的 Gemini API 密钥');
+  assert.strictEqual(api.translateString('Saved Gemini API key ending in ab12'), '已保存的 Gemini API 密钥（尾号 ab12）');
+  assert.strictEqual(api.translateString('Relaunch'), '重新启动');
+  assert.strictEqual(api.translateString('Relaunching...'), '正在重启...');
+  assert.strictEqual(api.translateString('Resetting...'), '正在重置...');
+  assert.strictEqual(api.translateString('Using your Gemini API key'), '正在使用你的 Gemini API 密钥');
+  assert.strictEqual(api.translateString('Manage API Key'), '管理 API 密钥');
+  assert.strictEqual(api.translateString('Changes take effect after relaunching Antigravity.'), '更改将在重启 Antigravity 后生效。');
+  assert.strictEqual(api.translateString('Failed to relaunch Antigravity. Please relaunch manually.'), '重启 Antigravity 失败，请手动重启。');
+  assert.strictEqual(api.translateString('Inactive — Relaunch to apply'), '未生效 — 重启以应用');
+  assert.strictEqual(api.translateString('Key still active — Relaunch to stop'), '密钥仍在生效 — 重启以停用');
+  assert.strictEqual(api.translateString('Using previous key — Relaunch to update'), '正在使用旧密钥 — 重启以更新');
+  assert.strictEqual(api.translateString('Gemini API key exceeds maximum length of 512 bytes'), 'Gemini API 密钥长度超过 512 字节上限');
+
   const zhStart = performance.now();
   for (let i = 0; i < 1000; i++) {
     assert.strictEqual(api.translateString('这是一段不需要翻译的纯中文内容'), '这是一段不需要翻译的纯中文内容');
