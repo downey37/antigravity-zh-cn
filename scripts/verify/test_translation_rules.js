@@ -1650,6 +1650,79 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   assert.strictEqual(api.translateString('Using previous key — Relaunch to update'), '正在使用旧密钥 — 重启以更新');
   assert.strictEqual(api.translateString('Gemini API key exceeds maximum length of 512 bytes'), 'Gemini API 密钥长度超过 512 字节上限');
 
+  // v2.39.0 global sweep: plans, banked resets, context window, settings, Computer Use, Live Browser, plugins, automations, threads, snooze, git, remote, Swarm
+  assert.strictEqual(api.translateString('Start paid Pro for Argon & Neon'), '开通付费 Pro 使用 Argon & Neon');
+  assert.strictEqual(api.translateString('Upgrade for highest rate limits'), '升级享最高速率上限');
+  assert.strictEqual(api.translateString('Banked Resets'), '预留重置次数');
+  assert.strictEqual(api.translateString('Use 1 banked reset?'), '使用 1 次预留重置？');
+  assert.strictEqual(api.translateString('3 banked resets available'), '可用 3 次预留重置');
+  assert.strictEqual(api.translateString('Use banked reset (2 left)'), '使用预留重置（剩余 2 次）');
+  assert.strictEqual(
+    api.translateString('Redeemed Gemini quota reset! Gemini 5-hour limit is back to 100%.'),
+    '已兑换 Gemini quota reset！Gemini 5-hour limit 已恢复至 100%。'
+  );
+  assert.strictEqual(api.translateString('Context Window'), '上下文窗口');
+  assert.strictEqual(api.translateString('Instructions and tools'), '指令与工具');
+  assert.strictEqual(api.translateString('Context window 42% full'), '上下文窗口已用 42%');
+  assert.strictEqual(
+    api.translateString('Context window about 42% full, compacted since the last response'),
+    '上下文窗口已用约 42%（自上次回复后已压缩）'
+  );
+  assert.strictEqual(api.translateString('42% used'), '已用 42%');
+  assert.strictEqual(api.translateString('Approved Sites'), '已批准网站');
+  assert.strictEqual(api.translateString('Browser File Downloads'), '浏览器文件下载');
+  assert.strictEqual(api.translateString('Import from Chrome'), '从 Chrome 导入');
+  assert.strictEqual(api.translateString('Update cookies for github.com'), '更新 github.com 的 Cookie');
+  assert.strictEqual(api.translateString('Guided model selection'), '引导式模型选择');
+  assert.strictEqual(api.translateString('Hide name and email'), '隐藏姓名和邮箱');
+  assert.strictEqual(api.translateString('Trust folders in this project?'), '信任此项目中的文件夹？');
+  assert.strictEqual(api.translateString('Dictation'), '语音听写');
+  assert.strictEqual(api.translateString('Transcribing audio...'), '正在转写音频...');
+  assert.strictEqual(api.translateString('Good voice call'), '语音通话体验良好');
+  assert.strictEqual(api.translateString('Retrying transcription (attempt 2)...'), '正在重试转写（第 2 次尝试）...');
+  assert.strictEqual(api.translateString('Computer Use'), '电脑操控');
+  assert.strictEqual(api.translateString('Revoke all Always'), '撤销全部“始终允许”');
+  assert.strictEqual(api.translateString('Take control'), '接管控制');
+  assert.strictEqual(api.translateString("You're in control"), '当前由你控制');
+  assert.strictEqual(api.translateString('Controlled elsewhere'), '正在他处控制');
+  assert.strictEqual(api.translateString('Live browser'), '实时浏览器');
+  assert.strictEqual(api.translateString('Window hidden for privacy'), '出于隐私保护，窗口已隐藏');
+  assert.strictEqual(api.translateString('Requesting permission to run (unsandboxed) ls'), '请求以非沙盒方式运行 ls 的权限');
+  assert.strictEqual(
+    api.translateString('Allow stays disabled until host verifies this app. You can wait, retry, or deny.'),
+    '在 host 验证此应用之前，“允许”将保持禁用。你可以等待、重试或拒绝。'
+  );
+  assert.strictEqual(
+    api.translateString('agent-1 waits while you use its tab; other agents keep working. Select Done to hand the tab back.'),
+    '在你使用该标签页期间，agent-1 将暂停等待；其他智能体继续运行。点击“完成”交还标签页。'
+  );
+  assert.strictEqual(api.translateString('Available Locally'), '本地可用');
+  assert.strictEqual(api.translateString('Available in Remote'), '远程可用');
+  assert.strictEqual(api.translateString('Add Skill'), '添加技能');
+  assert.strictEqual(api.translateString('Your MCP servers'), '你的 MCP 服务器');
+  assert.strictEqual(api.translateString('No plugins found for "foo"'), '未找到与“foo”相关的插件');
+  assert.strictEqual(api.translateString('No connectors match "foo"'), '没有匹配“foo”的连接器');
+  assert.strictEqual(api.translateString('Make default: a@b.com'), '设为默认：a@b.com');
+  assert.strictEqual(api.translateString('Plugin installed: foo'), '已安装插件：foo');
+  assert.strictEqual(api.translateString('Same conversation each run'), '每次运行复用同一对话');
+  assert.strictEqual(api.translateString('No automations yet'), '暂无自动化任务');
+  assert.strictEqual(api.translateString('Match Condition (CEL)'), '匹配条件（CEL）');
+  assert.strictEqual(api.translateString('Automation backlog (3)'), '自动化待办积压（3）');
+  assert.strictEqual(api.translateString('Matches 2 of 4 event types'), '匹配 2 / 4 种事件类型');
+  assert.strictEqual(api.translateString('Copy message link'), '复制消息链接');
+  assert.strictEqual(api.translateString('Quote in reply'), '引用回复');
+  assert.strictEqual(api.translateString('Route to this thread'), '发送至此线程');
+  assert.strictEqual(api.translateString('Snooze conversation'), '延后此对话');
+  assert.strictEqual(api.translateString('Until Tomorrow, 9:00 AM.'), '直至明天 9:00 AM。');
+  assert.strictEqual(api.translateString('Committed to main.'), '已提交至 main。');
+  assert.strictEqual(api.translateString('Detached at abc1234'), '分离头指针于 abc1234');
+  assert.strictEqual(api.translateString('server-1 is not responding.'), 'server-1 无响应。');
+  assert.strictEqual(api.translateString('Update Antigravity on server-1 to continue here.'), '请先更新 server-1 上的 Antigravity 以在此继续。');
+  assert.strictEqual(api.translateString('Hidden from the board; click to show'), '已在协作板隐藏；点击显示');
+  assert.strictEqual(api.translateString('Go to #12 on the Board'), '跳转到消息板 #12');
+  assert.strictEqual(api.translateString('Show 43 More'), '展开另外 43 项');
+  assert.strictEqual(api.translateString('Show 1,200 more'), '展开另外 1,200 项');
+
   const zhStart = performance.now();
   for (let i = 0; i < 1000; i++) {
     assert.strictEqual(api.translateString('这是一段不需要翻译的纯中文内容'), '这是一段不需要翻译的纯中文内容');

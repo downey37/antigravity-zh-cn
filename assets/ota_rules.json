@@ -1,72 +1,1346 @@
 [
   {
-    "id": "updated-zh-date-time",
     "pattern": "^Updated\\s+((?:\\d{4}年\\s*)?\\d{1,2}月\\s*\\d{1,2}日)(?:[,，]\\s*|\\s+)((?:(?:凌晨|上午|中午|下午|晚上)\\s*)?\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*(?:AM|PM))?)$",
     "flags": "i",
     "replace": "更新于 $1 $2",
-    "requireAscii": false
+    "requireAscii": false,
+    "id": "updated-zh-date-time"
   },
   {
-    "id": "updated-zh-date-only",
     "pattern": "^Updated\\s+((?:\\d{4}年\\s*)?\\d{1,2}月\\s*\\d{1,2}日)$",
     "flags": "i",
     "replace": "更新于 $1",
-    "requireAscii": false
+    "requireAscii": false,
+    "id": "updated-zh-date-only"
   },
   {
-    "id": "updated-zh-clock",
     "pattern": "^Updated\\s+((?:凌晨|上午|中午|下午|晚上)\\s*\\d{1,2}:\\d{2}(?::\\d{2})?)$",
     "flags": "i",
     "replace": "更新于 $1",
-    "requireAscii": false
+    "requireAscii": false,
+    "id": "updated-zh-clock"
   },
   {
-    "id": "updated-num-date-time",
     "pattern": "^Updated\\s+(\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?:[,，]\\s*|\\s+)((?:(?:凌晨|上午|中午|下午|晚上)\\s*)?\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*(?:AM|PM))?)$",
     "flags": "i",
     "replace": "更新于 $1 $2",
-    "requireAscii": false
+    "requireAscii": false,
+    "id": "updated-num-date-time"
   },
   {
-    "id": "higher-limits-on-plan",
     "pattern": "^Higher limits on\\s+(Google AI Ultra 20x|Google AI Ultra 5x|Google AI Ultra|Google AI Pro|Google AI Plus|AI Ultra 20x|AI Ultra 5x|AI Ultra|AI Pro|AI Plus|AI Enterprise)$",
     "flags": "i",
     "replace": "$1 享更高配额",
-    "requireAscii": true
+    "requireAscii": true,
+    "id": "higher-limits-on-plan"
   },
   {
-    "id": "n-hour-limit",
     "pattern": "^(\\d+)[- ]hour\\s+limit$",
     "flags": "i",
     "replace": "$1 小时配额",
-    "requireAscii": true
+    "requireAscii": true,
+    "id": "n-hour-limit"
   },
   {
-    "id": "saved-gemini-api-key-ending",
     "pattern": "^Saved Gemini API key ending in (.+)$",
     "flags": "i",
     "replace": "已保存的 Gemini API 密钥（尾号 $1）",
-    "requireAscii": true
+    "requireAscii": true,
+    "id": "saved-gemini-api-key-ending"
   },
   {
-    "id": "changes-take-effect-relaunch",
     "pattern": "^Changes take effect after relaunching (.+)\\.$",
     "flags": "i",
     "replace": "更改将在重启 $1 后生效。",
-    "requireAscii": true
+    "requireAscii": true,
+    "id": "changes-take-effect-relaunch"
   },
   {
-    "id": "failed-to-relaunch-app",
     "pattern": "^Failed to relaunch (.+)\\. Please relaunch manually\\.$",
     "flags": "i",
     "replace": "重启 $1 失败，请手动重启。",
-    "requireAscii": true
+    "requireAscii": true,
+    "id": "failed-to-relaunch-app"
   },
   {
-    "id": "gemini-api-key-max-length",
     "pattern": "^Gemini API key exceeds maximum length of (\\d+) bytes$",
     "flags": "i",
     "replace": "Gemini API 密钥长度超过 $1 字节上限",
-    "requireAscii": true
+    "requireAscii": true,
+    "id": "gemini-api-key-max-length"
+  },
+  {
+    "pattern": "^(\\d+)\\s+banked reset(?:s)? available$",
+    "flags": "i",
+    "replace": "可用 $1 次预留重置",
+    "requireAscii": true,
+    "id": "n-banked-resets-avail"
+  },
+  {
+    "pattern": "^Use banked reset \\((\\d+) left\\)$",
+    "flags": "i",
+    "replace": "使用预留重置（剩余 $1 次）",
+    "requireAscii": true,
+    "id": "use-banked-reset-left"
+  },
+  {
+    "pattern": "^(\\d+)\\s+banked resets?$",
+    "flags": "i",
+    "replace": "$1 次预留重置",
+    "requireAscii": true,
+    "id": "n-banked-resets-count"
+  },
+  {
+    "pattern": "^(\\d+)\\s+left$",
+    "flags": "i",
+    "replace": "剩余 $1",
+    "requireAscii": true,
+    "id": "n-left-count"
+  },
+  {
+    "pattern": "^·\\s*Expires\\s+(.+?)\\s*\\((\\d+)d left\\)$",
+    "flags": "i",
+    "replace": "· 有效期至 $1（剩余 $2 天）",
+    "requireAscii": true,
+    "id": "dot-expires-date-days"
+  },
+  {
+    "pattern": "^(.+?)\\s*·\\s*Expires\\s+(.+?)\\s*\\((\\d+)d left\\)$",
+    "flags": "i",
+    "replace": "$1 · 有效期至 $2（剩余 $3 天）",
+    "requireAscii": true,
+    "id": "prefix-dot-expires-date-days"
+  },
+  {
+    "pattern": "^Redeemed (.+?)! (.+?) (?:are|is) back to 100%\\.$",
+    "flags": "i",
+    "replace": "已兑换 $1！$2 已恢复至 100%。",
+    "requireAscii": true,
+    "id": "redeemed-quota-reset"
+  },
+  {
+    "pattern": "^Context window about (\\d+)% full, compacted since the last response$",
+    "flags": "i",
+    "replace": "上下文窗口已用约 $1%（自上次回复后已压缩）",
+    "requireAscii": true,
+    "id": "context-window-compacted-pct"
+  },
+  {
+    "pattern": "^Context window (\\d+)% full$",
+    "flags": "i",
+    "replace": "上下文窗口已用 $1%",
+    "requireAscii": true,
+    "id": "context-window-pct-full"
+  },
+  {
+    "pattern": "^(\\d+)% of the context window used$",
+    "flags": "i",
+    "replace": "已使用 $1% 的上下文窗口",
+    "requireAscii": true,
+    "id": "pct-context-window-used"
+  },
+  {
+    "pattern": "^(\\d+)% used$",
+    "flags": "i",
+    "replace": "已用 $1%",
+    "requireAscii": true,
+    "id": "pct-used"
+  },
+  {
+    "pattern": "^No matching languages for \"(.+)\"$",
+    "flags": "i",
+    "replace": "未找到匹配“$1”的语言",
+    "requireAscii": true,
+    "id": "no-matching-languages-for"
+  },
+  {
+    "pattern": "^Label for (.+)$",
+    "flags": "i",
+    "replace": "$1 的标签",
+    "requireAscii": true,
+    "id": "label-for-provider"
+  },
+  {
+    "pattern": "^Authorization code for (.+)$",
+    "flags": "i",
+    "replace": "$1 的授权码",
+    "requireAscii": true,
+    "id": "auth-code-for-provider"
+  },
+  {
+    "pattern": "^Update cookies for (.+)$",
+    "flags": "i",
+    "replace": "更新 $1 的 Cookie",
+    "requireAscii": true,
+    "id": "update-cookies-for"
+  },
+  {
+    "pattern": "^Import cookies for (.+)$",
+    "flags": "i",
+    "replace": "导入 $1 的 Cookie",
+    "requireAscii": true,
+    "id": "import-cookies-for"
+  },
+  {
+    "pattern": "^No cookies found for (.+) in Chrome\\.$",
+    "flags": "i",
+    "replace": "在 Chrome 中未找到 $1 的 Cookie。",
+    "requireAscii": true,
+    "id": "no-cookies-found-for-chrome"
+  },
+  {
+    "pattern": "^Imported (.+) for (.+) from (.+) and reloaded (.+)\\.$",
+    "flags": "i",
+    "replace": "已从 $3 导入 $2 的 $1，并重新加载了 $4。",
+    "requireAscii": true,
+    "id": "imported-cookies-reloaded"
+  },
+  {
+    "pattern": "^Imported (.+) for (.+) from (.+)\\.$",
+    "flags": "i",
+    "replace": "已从 $3 导入 $2 的 $1。",
+    "requireAscii": true,
+    "id": "imported-cookies-only"
+  },
+  {
+    "pattern": "^(.+?):\\s*([\\d,]+)\\s+tokens?$",
+    "flags": "i",
+    "replace": "$1：$2 tokens",
+    "requireAscii": true,
+    "id": "item-token-count"
+  },
+  {
+    "pattern": "^Show (.+?) breakdown(.*)$",
+    "flags": "i",
+    "replace": "显示 $1 明细$2",
+    "requireAscii": true,
+    "id": "show-type-breakdown"
+  },
+  {
+    "pattern": "^All (.+?) will be revoked\\. The plugin will ask before doing this again\\.$",
+    "flags": "i",
+    "replace": "所有 $1 都将被撤销，插件下次执行此操作前会再次询问。",
+    "requireAscii": true,
+    "id": "all-perms-will-be-revoked"
+  },
+  {
+    "pattern": "^Controls permissions for (.+?) conversations\\.$",
+    "flags": "i",
+    "replace": "控制 $1 对话的权限。",
+    "requireAscii": true,
+    "id": "controls-perms-for-surface"
+  },
+  {
+    "pattern": "^Project (.+) already exists for this combination of folders\\. Would you like to continue using it or make a new one\\?$",
+    "flags": "i",
+    "replace": "该文件夹组合已存在项目“$1”。要继续使用它，还是新建一个项目？",
+    "requireAscii": true,
+    "id": "project-exists-folders"
+  },
+  {
+    "pattern": "^Project (.+) already exists for this folder\\. Would you like to continue using it or make a new one\\?$",
+    "flags": "i",
+    "replace": "该文件夹已存在项目“$1”。要继续使用它，还是新建一个项目？",
+    "requireAscii": true,
+    "id": "project-exists-folder"
+  },
+  {
+    "pattern": "^Always open (.+) links without asking$",
+    "flags": "i",
+    "replace": "始终直接打开 $1 链接，不再询问",
+    "requireAscii": true,
+    "id": "always-open-scheme-links"
+  },
+  {
+    "pattern": "^Environment variable \"(.+)\" is reserved by the system and cannot be used\\. Choose a different (?:key|name)\\.$",
+    "flags": "i",
+    "replace": "环境变量“$1”为系统保留项，无法使用，请更换名称。",
+    "requireAscii": true,
+    "id": "env-var-reserved"
+  },
+  {
+    "pattern": "^(.+?) color picker$",
+    "flags": "i",
+    "replace": "$1 颜色选择器",
+    "requireAscii": true,
+    "id": "named-color-picker"
+  },
+  {
+    "pattern": "^Low contrast ratio \\(([^)]+):1\\)\\. Text may be hard to read\\.$",
+    "flags": "i",
+    "replace": "对比度较低（$1:1），文字可能难以辨认。",
+    "requireAscii": true,
+    "id": "low-contrast-ratio"
+  },
+  {
+    "pattern": "^Opened from (.+)$",
+    "flags": "i",
+    "replace": "打开来源：$1",
+    "requireAscii": true,
+    "id": "opened-from-source"
+  },
+  {
+    "pattern": "^Language server:\\s*(.+)$",
+    "flags": "i",
+    "replace": "语言服务器：$1",
+    "requireAscii": true,
+    "id": "language-server-ver"
+  },
+  {
+    "pattern": "^Web app:\\s*(.+)$",
+    "flags": "i",
+    "replace": "Web 应用：$1",
+    "requireAscii": true,
+    "id": "web-app-ver"
+  },
+  {
+    "pattern": "^Release channel:\\s*(.+)$",
+    "flags": "i",
+    "replace": "发布通道：$1",
+    "requireAscii": true,
+    "id": "release-channel-name"
+  },
+  {
+    "pattern": "^System default \\((.+)\\)$",
+    "flags": "i",
+    "replace": "系统默认（$1）",
+    "requireAscii": true,
+    "id": "system-default-device"
+  },
+  {
+    "pattern": "^Requesting permission to run \\(unsandboxed\\) (.+)$",
+    "flags": "i",
+    "replace": "请求以非沙盒方式运行 $1 的权限",
+    "requireAscii": true,
+    "id": "req-perm-run-unsandboxed"
+  },
+  {
+    "pattern": "^Requesting permission to grant administrator access for (.+)$",
+    "flags": "i",
+    "replace": "请求为 $1 授予管理员权限",
+    "requireAscii": true,
+    "id": "req-perm-admin"
+  },
+  {
+    "pattern": "^Requesting permission to download from (.+)$",
+    "flags": "i",
+    "replace": "请求从 $1 下载的权限",
+    "requireAscii": true,
+    "id": "req-perm-download"
+  },
+  {
+    "pattern": "^Requesting permission to read (.+)$",
+    "flags": "i",
+    "replace": "请求读取 $1 的权限",
+    "requireAscii": true,
+    "id": "req-perm-read"
+  },
+  {
+    "pattern": "^Requesting permission to write (.+)$",
+    "flags": "i",
+    "replace": "请求写入 $1 的权限",
+    "requireAscii": true,
+    "id": "req-perm-write"
+  },
+  {
+    "pattern": "^Requesting permission to run (.+)$",
+    "flags": "i",
+    "replace": "请求运行 $1 的权限",
+    "requireAscii": true,
+    "id": "req-perm-run"
+  },
+  {
+    "pattern": "^Requesting permission to use (.+)$",
+    "flags": "i",
+    "replace": "请求使用 $1 的权限",
+    "requireAscii": true,
+    "id": "req-perm-use"
+  },
+  {
+    "pattern": "^Requesting permission to access (.+)$",
+    "flags": "i",
+    "replace": "请求访问 $1 的权限",
+    "requireAscii": true,
+    "id": "req-perm-access"
+  },
+  {
+    "pattern": "^Never allow (.+)$",
+    "flags": "i",
+    "replace": "永不允许 $1",
+    "requireAscii": true,
+    "id": "never-allow-target"
+  },
+  {
+    "pattern": "^Allow stays disabled until (.+) verifies this app\\. You can wait, retry, or deny\\.$",
+    "flags": "i",
+    "replace": "在 $1 验证此应用之前，“允许”将保持禁用。你可以等待、重试或拒绝。",
+    "requireAscii": true,
+    "id": "allow-disabled-until-verify"
+  },
+  {
+    "pattern": "^Couldn't verify this app with (.+)\\. Allow stays disabled — retry or deny\\.$",
+    "flags": "i",
+    "replace": "无法通过 $1 验证此应用，“允许”保持禁用 — 请重试或拒绝。",
+    "requireAscii": true,
+    "id": "couldnt-verify-app-retry"
+  },
+  {
+    "pattern": "^Couldn't verify this app with (.+)\\. Allow stays disabled — deny this request\\.$",
+    "flags": "i",
+    "replace": "无法通过 $1 验证此应用，“允许”保持禁用 — 请拒绝此请求。",
+    "requireAscii": true,
+    "id": "couldnt-verify-app-deny"
+  },
+  {
+    "pattern": "^Target preview: (.+) in app$",
+    "flags": "i",
+    "replace": "目标预览：应用中的 $1",
+    "requireAscii": true,
+    "id": "target-preview-in-app"
+  },
+  {
+    "pattern": "^Target preview in (.+)$",
+    "flags": "i",
+    "replace": "$1 中的目标预览",
+    "requireAscii": true,
+    "id": "target-preview-in-named"
+  },
+  {
+    "pattern": "^Enter credentials directly in (.+), then reply in chat\\.$",
+    "flags": "i",
+    "replace": "请直接在 $1 中输入凭据，然后在对话中回复。",
+    "requireAscii": true,
+    "id": "enter-credentials-in-app"
+  },
+  {
+    "pattern": "^Workflow confirmation \\((.+)\\)$",
+    "flags": "i",
+    "replace": "工作流确认（$1）",
+    "requireAscii": true,
+    "id": "workflow-confirm-title"
+  },
+  {
+    "pattern": "^Workflow app access \\((.+)\\)$",
+    "flags": "i",
+    "replace": "工作流应用访问（$1）",
+    "requireAscii": true,
+    "id": "workflow-app-access-title"
+  },
+  {
+    "pattern": "^Microphone access for (.+) was denied\\. Quit and reopen the app to be asked again\\.$",
+    "flags": "i",
+    "replace": "$1 的麦克风访问已被拒绝。请退出并重新打开应用以重新授权。",
+    "requireAscii": true,
+    "id": "mic-access-host-denied"
+  },
+  {
+    "pattern": "^Microphone access for (.+) wasn't allowed\\.$",
+    "flags": "i",
+    "replace": "$1 的麦克风访问未获允许。",
+    "requireAscii": true,
+    "id": "mic-access-host-not-allowed"
+  },
+  {
+    "pattern": "^Stopped (\\d+) agents? · Always-allowed apps unchanged$",
+    "flags": "i",
+    "replace": "已停止 $1 个智能体 · “始终允许”的应用不受影响",
+    "requireAscii": true,
+    "id": "stopped-n-agents-cua"
+  },
+  {
+    "pattern": "^(.+?) waits while you use its tab; other agents keep working\\. Select Done to hand the tab back\\.$",
+    "flags": "i",
+    "replace": "在你使用该标签页期间，$1 将暂停等待；其他智能体继续运行。点击“完成”交还标签页。",
+    "requireAscii": true,
+    "id": "browser-agent-waits-tab"
+  },
+  {
+    "pattern": "^(.+?) has stopped; other agents keep working\\. The tab is yours until you select Done\\.$",
+    "flags": "i",
+    "replace": "$1 已停止；其他智能体继续运行。在点击“完成”前，此标签页归你操作。",
+    "requireAscii": true,
+    "id": "browser-agent-stopped-tab"
+  },
+  {
+    "pattern": "^Live tab of (.+)$",
+    "flags": "i",
+    "replace": "$1 的实时标签页",
+    "requireAscii": true,
+    "id": "live-tab-of-agent"
+  },
+  {
+    "pattern": "^Keyboard input for (.+)$",
+    "flags": "i",
+    "replace": "向 $1 发送键盘输入",
+    "requireAscii": true,
+    "id": "keyboard-input-for-agent"
+  },
+  {
+    "pattern": "^Live browser view unavailable:\\s*(.+)$",
+    "flags": "i",
+    "replace": "实时浏览器视图不可用：$1",
+    "requireAscii": true,
+    "id": "live-browser-view-unavail"
+  },
+  {
+    "pattern": "^Live preview unavailable · (.+)$",
+    "flags": "i",
+    "replace": "实时预览不可用 · $1",
+    "requireAscii": true,
+    "id": "live-preview-unavail"
+  },
+  {
+    "pattern": "^Preview unavailable — (.+)$",
+    "flags": "i",
+    "replace": "预览不可用 — $1",
+    "requireAscii": true,
+    "id": "preview-unavail-reason"
+  },
+  {
+    "pattern": "^Showing latest (\\d+) browser steps?$",
+    "flags": "i",
+    "replace": "仅显示最近 $1 步浏览器操作",
+    "requireAscii": true,
+    "id": "showing-latest-browser-steps"
+  },
+  {
+    "pattern": "^Showing latest (\\d+) computer steps?$",
+    "flags": "i",
+    "replace": "仅显示最近 $1 步电脑操作",
+    "requireAscii": true,
+    "id": "showing-latest-computer-steps"
+  },
+  {
+    "pattern": "^Downloads, (\\d+)% complete$",
+    "flags": "i",
+    "replace": "下载进度：$1%",
+    "requireAscii": true,
+    "id": "downloads-pct-complete"
+  },
+  {
+    "pattern": "^No plugins found for \"(.+)\"$",
+    "flags": "i",
+    "replace": "未找到与“$1”相关的插件",
+    "requireAscii": true,
+    "id": "no-plugins-found-for"
+  },
+  {
+    "pattern": "^Search for \"(.+)\" in the Marketplace$",
+    "flags": "i",
+    "replace": "在应用市场中搜索“$1”",
+    "requireAscii": true,
+    "id": "search-for-in-marketplace"
+  },
+  {
+    "pattern": "^No apps found for \"(.+)\"$",
+    "flags": "i",
+    "replace": "未找到与“$1”相关的应用",
+    "requireAscii": true,
+    "id": "no-apps-found-for"
+  },
+  {
+    "pattern": "^No connectors match \"(.+)\"$",
+    "flags": "i",
+    "replace": "没有匹配“$1”的连接器",
+    "requireAscii": true,
+    "id": "no-connectors-match"
+  },
+  {
+    "pattern": "^No automations match \"(.+)\"$",
+    "flags": "i",
+    "replace": "没有匹配“$1”的自动化任务",
+    "requireAscii": true,
+    "id": "no-automations-match"
+  },
+  {
+    "pattern": "^No messages matching \"(.+)\"$",
+    "flags": "i",
+    "replace": "没有匹配“$1”的消息",
+    "requireAscii": true,
+    "id": "no-messages-matching"
+  },
+  {
+    "pattern": "^Make default:\\s*(.+)$",
+    "flags": "i",
+    "replace": "设为默认：$1",
+    "requireAscii": true,
+    "id": "make-default-account"
+  },
+  {
+    "pattern": "^Reconnect (.+)$",
+    "flags": "i",
+    "replace": "重新连接 $1",
+    "requireAscii": true,
+    "id": "reconnect-account"
+  },
+  {
+    "pattern": "^Disconnect (.+)$",
+    "flags": "i",
+    "replace": "断开 $1",
+    "requireAscii": true,
+    "id": "disconnect-account"
+  },
+  {
+    "pattern": "^Account this MCP server uses:\\s*(.+)$",
+    "flags": "i",
+    "replace": "此 MCP 服务器使用的账号：$1",
+    "requireAscii": true,
+    "id": "mcp-server-uses-account"
+  },
+  {
+    "pattern": "^Retry loading sign-in for (.+)$",
+    "flags": "i",
+    "replace": "重试加载 $1 的登录信息",
+    "requireAscii": true,
+    "id": "retry-loading-signin-for"
+  },
+  {
+    "pattern": "^Skill installed:\\s*(.+)$",
+    "flags": "i",
+    "replace": "已安装技能：$1",
+    "requireAscii": true,
+    "id": "skill-installed-name"
+  },
+  {
+    "pattern": "^Plugin installed:\\s*(.+)$",
+    "flags": "i",
+    "replace": "已安装插件：$1",
+    "requireAscii": true,
+    "id": "plugin-installed-name"
+  },
+  {
+    "pattern": "^Add & apply (.+)$",
+    "flags": "i",
+    "replace": "添加并应用 $1",
+    "requireAscii": true,
+    "id": "add-and-apply-name"
+  },
+  {
+    "pattern": "^Enable & apply (.+)$",
+    "flags": "i",
+    "replace": "启用并应用 $1",
+    "requireAscii": true,
+    "id": "enable-and-apply-name"
+  },
+  {
+    "pattern": "^Adding (.+?)\\.\\.\\.$",
+    "flags": "i",
+    "replace": "正在添加 $1...",
+    "requireAscii": true,
+    "id": "adding-item-dots"
+  },
+  {
+    "pattern": "^Enabling (.+?)\\.\\.\\.$",
+    "flags": "i",
+    "replace": "正在启用 $1...",
+    "requireAscii": true,
+    "id": "enabling-item-dots"
+  },
+  {
+    "pattern": "^Added ([^.!?\\n]{1,60})\\.$",
+    "flags": "",
+    "replace": "已添加 $1。",
+    "requireAscii": true,
+    "id": "added-item-dot"
+  },
+  {
+    "pattern": "^Removed ([^.!?\\n]{1,60})\\.$",
+    "flags": "",
+    "replace": "已移除 $1。",
+    "requireAscii": true,
+    "id": "removed-item-dot"
+  },
+  {
+    "pattern": "^(.+?) requires authentication: sign in to \"(.+?)\" in the Accounts section of plugin \"(.+?)\"$",
+    "flags": "i",
+    "replace": "$1 需要身份验证：请在插件“$3”的“账号”部分登录“$2”",
+    "requireAscii": true,
+    "id": "tool-requires-auth-plugin"
+  },
+  {
+    "pattern": "^Connect an account for (.+)$",
+    "flags": "i",
+    "replace": "为 $1 连接账号",
+    "requireAscii": true,
+    "id": "connect-account-for"
+  },
+  {
+    "pattern": "^Filter skills and rules:\\s*(.+)$",
+    "flags": "i",
+    "replace": "筛选技能与规则：$1",
+    "requireAscii": true,
+    "id": "filter-skills-and-rules"
+  },
+  {
+    "pattern": "^Clone from (.+)$",
+    "flags": "i",
+    "replace": "从 $1 克隆",
+    "requireAscii": true,
+    "id": "clone-from-host"
+  },
+  {
+    "pattern": "^([\\d,]+)\\s+users?$",
+    "flags": "i",
+    "replace": "$1 位用户",
+    "requireAscii": true,
+    "id": "n-users-count"
+  },
+  {
+    "pattern": "^Account Error:\\s*(.+)$",
+    "flags": "i",
+    "replace": "账号错误：$1",
+    "requireAscii": true,
+    "id": "account-error-msg"
+  },
+  {
+    "pattern": "^Unable to search @(.+)$",
+    "flags": "i",
+    "replace": "无法搜索 @$1",
+    "requireAscii": true,
+    "id": "unable-to-search-at"
+  },
+  {
+    "pattern": "^(\\d+) of (\\d+) steps? done$",
+    "flags": "i",
+    "replace": "已完成 $1 / $2 步",
+    "requireAscii": true,
+    "id": "n-of-m-steps-done"
+  },
+  {
+    "pattern": "^(\\d+) agents? running$",
+    "flags": "i",
+    "replace": "$1 个智能体运行中",
+    "requireAscii": true,
+    "id": "n-agents-running"
+  },
+  {
+    "pattern": "^(\\d+) agents? blocked$",
+    "flags": "i",
+    "replace": "$1 个智能体已阻塞",
+    "requireAscii": true,
+    "id": "n-agents-blocked"
+  },
+  {
+    "pattern": "^Cost summary:\\s*(.+)$",
+    "flags": "i",
+    "replace": "费用摘要：$1",
+    "requireAscii": true,
+    "id": "cost-summary-val"
+  },
+  {
+    "pattern": "^More options for (.+)$",
+    "flags": "i",
+    "replace": "$1 的更多选项",
+    "requireAscii": true,
+    "id": "more-options-for"
+  },
+  {
+    "pattern": "^Details for (.+)$",
+    "flags": "i",
+    "replace": "$1 的详情",
+    "requireAscii": true,
+    "id": "details-for-item"
+  },
+  {
+    "pattern": "^Show ([\\d,]+) more \\(([\\d,]+) remaining\\)$",
+    "flags": "i",
+    "replace": "再显示 $1 项（剩余 $2 项）",
+    "requireAscii": true,
+    "id": "show-n-more-m-remaining"
+  },
+  {
+    "pattern": "^Show all \\((\\d+)\\)$",
+    "flags": "i",
+    "replace": "显示全部（$1）",
+    "requireAscii": true,
+    "id": "show-all-count"
+  },
+  {
+    "pattern": "^(\\d+) questions?$",
+    "flags": "i",
+    "replace": "$1 个问题",
+    "requireAscii": true,
+    "id": "n-questions-count"
+  },
+  {
+    "pattern": "^(\\d+) archived$",
+    "flags": "i",
+    "replace": "$1 个已归档",
+    "requireAscii": true,
+    "id": "n-archived-count"
+  },
+  {
+    "pattern": "^(\\d+) needing your input$",
+    "flags": "i",
+    "replace": "$1 项待你处理",
+    "requireAscii": true,
+    "id": "n-needing-input"
+  },
+  {
+    "pattern": "^(\\d+) days?$",
+    "flags": "i",
+    "replace": "$1 天",
+    "requireAscii": true,
+    "id": "n-days-count"
+  },
+  {
+    "pattern": "^Move this conversation to \"(.+)\"\\?$",
+    "flags": "i",
+    "replace": "要将此对话移至“$1”吗？",
+    "requireAscii": true,
+    "id": "move-conv-to-target"
+  },
+  {
+    "pattern": "^Show (\\d+) more linked artifacts?$",
+    "flags": "i",
+    "replace": "再显示 $1 个关联产物",
+    "requireAscii": true,
+    "id": "show-n-more-linked-artifacts"
+  },
+  {
+    "pattern": "^Expand (\\d+) earlier updates?$",
+    "flags": "i",
+    "replace": "展开 $1 条较早更新",
+    "requireAscii": true,
+    "id": "expand-n-earlier-updates"
+  },
+  {
+    "pattern": "^No messages in last (\\d+) steps? — load older$",
+    "flags": "i",
+    "replace": "最近 $1 步内无消息 — 加载更早内容",
+    "requireAscii": true,
+    "id": "no-msgs-last-n-steps-older"
+  },
+  {
+    "pattern": "^No messages in last (\\d+) steps? · Load more$",
+    "flags": "i",
+    "replace": "最近 $1 步内无消息 · 加载更多",
+    "requireAscii": true,
+    "id": "no-msgs-last-n-steps-more"
+  },
+  {
+    "pattern": "^Go to turn (\\d+)$",
+    "flags": "i",
+    "replace": "跳转到第 $1 轮",
+    "requireAscii": true,
+    "id": "go-to-turn-n"
+  },
+  {
+    "pattern": "^Show (.+?) in sidebar$",
+    "flags": "i",
+    "replace": "在侧边栏显示 $1",
+    "requireAscii": true,
+    "id": "show-agent-in-sidebar"
+  },
+  {
+    "pattern": "^Hide (.+?) from sidebar$",
+    "flags": "i",
+    "replace": "从侧边栏隐藏 $1",
+    "requireAscii": true,
+    "id": "hide-agent-from-sidebar"
+  },
+  {
+    "pattern": "^Added (\\d+) team agents? to sidebar$",
+    "flags": "i",
+    "replace": "已将 $1 个团队智能体添加到侧边栏",
+    "requireAscii": true,
+    "id": "added-n-team-agents-sidebar"
+  },
+  {
+    "pattern": "^Hidden (\\d+) team agents? from sidebar$",
+    "flags": "i",
+    "replace": "已从侧边栏隐藏 $1 个团队智能体",
+    "requireAscii": true,
+    "id": "hidden-n-team-agents-sidebar"
+  },
+  {
+    "pattern": "^Added (.+?) to sidebar$",
+    "flags": "i",
+    "replace": "已将 $1 添加到侧边栏",
+    "requireAscii": true,
+    "id": "added-agent-to-sidebar"
+  },
+  {
+    "pattern": "^Hidden (.+?) from sidebar$",
+    "flags": "i",
+    "replace": "已从侧边栏隐藏 $1",
+    "requireAscii": true,
+    "id": "hidden-agent-from-sidebar"
+  },
+  {
+    "pattern": "^Searching web for \"(.+)\"$",
+    "flags": "i",
+    "replace": "正在搜索网页：“$1”",
+    "requireAscii": true,
+    "id": "searching-web-for-q"
+  },
+  {
+    "pattern": "^Searched web for \"(.+)\"$",
+    "flags": "i",
+    "replace": "已搜索网页：“$1”",
+    "requireAscii": true,
+    "id": "searched-web-for-q"
+  },
+  {
+    "pattern": "^Searching images for \"(.+)\"$",
+    "flags": "i",
+    "replace": "正在搜索图片：“$1”",
+    "requireAscii": true,
+    "id": "searching-images-for-q"
+  },
+  {
+    "pattern": "^Searched images for \"(.+)\"$",
+    "flags": "i",
+    "replace": "已搜索图片：“$1”",
+    "requireAscii": true,
+    "id": "searched-images-for-q"
+  },
+  {
+    "pattern": "^Clicking element \"(.+)\"$",
+    "flags": "i",
+    "replace": "正在点击元素“$1”",
+    "requireAscii": true,
+    "id": "clicking-element-q"
+  },
+  {
+    "pattern": "^Clicked element \"(.+)\"$",
+    "flags": "i",
+    "replace": "已点击元素“$1”",
+    "requireAscii": true,
+    "id": "clicked-element-q"
+  },
+  {
+    "pattern": "^Snoozed \"(.+)\"$",
+    "flags": "i",
+    "replace": "已延后“$1”",
+    "requireAscii": true,
+    "id": "snoozed-title"
+  },
+  {
+    "pattern": "^Task \"(.+)\" not found\\.$",
+    "flags": "i",
+    "replace": "未找到任务“$1”。",
+    "requireAscii": true,
+    "id": "task-not-found-q"
+  },
+  {
+    "pattern": "^Checkpoint #(\\d+) \\(Steps ([^)]+)\\) \\(Intent Only\\)$",
+    "flags": "i",
+    "replace": "检查点 #$1（步骤 $2）（仅意图）",
+    "requireAscii": true,
+    "id": "checkpoint-steps-intent"
+  },
+  {
+    "pattern": "^Checkpoint #(\\d+) \\(Steps ([^)]+)\\)$",
+    "flags": "i",
+    "replace": "检查点 #$1（步骤 $2）",
+    "requireAscii": true,
+    "id": "checkpoint-steps"
+  },
+  {
+    "pattern": "^Generating with (.+)$",
+    "flags": "i",
+    "replace": "正在使用 $1 生成",
+    "requireAscii": true,
+    "id": "generating-with-model"
+  },
+  {
+    "pattern": "^Generated with (.+)$",
+    "flags": "i",
+    "replace": "已使用 $1 生成",
+    "requireAscii": true,
+    "id": "generated-with-model"
+  },
+  {
+    "pattern": "^Generate with (.+)$",
+    "flags": "i",
+    "replace": "使用 $1 生成",
+    "requireAscii": true,
+    "id": "generate-with-model"
+  },
+  {
+    "pattern": "^Until Tomorrow,\\s*(.+)\\.$",
+    "flags": "i",
+    "replace": "直至明天 $1。",
+    "requireAscii": true,
+    "id": "until-tomorrow-time"
+  },
+  {
+    "pattern": "^Until ([^.!?\\n]{2,40})\\.$",
+    "flags": "",
+    "replace": "直至 $1。",
+    "requireAscii": true,
+    "id": "until-date-time"
+  },
+  {
+    "pattern": "^Automation backlog \\((\\d+)\\)$",
+    "flags": "i",
+    "replace": "自动化待办积压（$1）",
+    "requireAscii": true,
+    "id": "automation-backlog-n"
+  },
+  {
+    "pattern": "^Branch, current:\\s*(.+)$",
+    "flags": "i",
+    "replace": "分支，当前：$1",
+    "requireAscii": true,
+    "id": "branch-current-name"
+  },
+  {
+    "pattern": "^Model:\\s*(.+)$",
+    "flags": "i",
+    "replace": "模型：$1",
+    "requireAscii": true,
+    "id": "model-colon-name"
+  },
+  {
+    "pattern": "^Retrying transcription \\(attempt (\\d+)\\)\\.\\.\\.$",
+    "flags": "i",
+    "replace": "正在重试转写（第 $1 次尝试）...",
+    "requireAscii": true,
+    "id": "retrying-transcription-n"
+  },
+  {
+    "pattern": "^Started during \"(.+)\"\\. Show in subagent conversation$",
+    "flags": "i",
+    "replace": "发起于“$1”期间。在子智能体对话中查看",
+    "requireAscii": true,
+    "id": "started-during-subagent"
+  },
+  {
+    "pattern": "^Started during \"(.+)\"\\. Show in main conversation$",
+    "flags": "i",
+    "replace": "发起于“$1”期间。在主对话中查看",
+    "requireAscii": true,
+    "id": "started-during-main"
+  },
+  {
+    "pattern": "^Started during \"(.+)\"$",
+    "flags": "i",
+    "replace": "发起于“$1”期间",
+    "requireAscii": true,
+    "id": "started-during-title"
+  },
+  {
+    "pattern": "^Started from \"(.+)\"$",
+    "flags": "i",
+    "replace": "发起自“$1”",
+    "requireAscii": true,
+    "id": "started-from-title"
+  },
+  {
+    "pattern": "^React with (.+)$",
+    "flags": "i",
+    "replace": "添加回应：$1",
+    "requireAscii": true,
+    "id": "react-with-emoji"
+  },
+  {
+    "pattern": "^Remove your reaction (.+)$",
+    "flags": "i",
+    "replace": "移除回应：$1",
+    "requireAscii": true,
+    "id": "remove-your-reaction"
+  },
+  {
+    "pattern": "^Copied link to (.+)$",
+    "flags": "i",
+    "replace": "已复制 $1 的链接",
+    "requireAscii": true,
+    "id": "copied-link-to"
+  },
+  {
+    "pattern": "^Copy link to (.+)$",
+    "flags": "i",
+    "replace": "复制 $1 的链接",
+    "requireAscii": true,
+    "id": "copy-link-to"
+  },
+  {
+    "pattern": "^Retry loading (.+)$",
+    "flags": "i",
+    "replace": "重试加载 $1",
+    "requireAscii": true,
+    "id": "retry-loading-item"
+  },
+  {
+    "pattern": "^Retry downloading (.+)$",
+    "flags": "i",
+    "replace": "重试下载 $1",
+    "requireAscii": true,
+    "id": "retry-downloading-item"
+  },
+  {
+    "pattern": "^Downloading (.+)$",
+    "flags": "i",
+    "replace": "正在下载 $1",
+    "requireAscii": true,
+    "id": "downloading-item"
+  },
+  {
+    "pattern": "^Message from (.+)$",
+    "flags": "i",
+    "replace": "来自 $1 的消息",
+    "requireAscii": true,
+    "id": "message-from-sender"
+  },
+  {
+    "pattern": "^App view for (.+)$",
+    "flags": "i",
+    "replace": "$1 的应用视图",
+    "requireAscii": true,
+    "id": "app-view-for-tool"
+  },
+  {
+    "pattern": "^Reading terminal:\\s*(.+)$",
+    "flags": "i",
+    "replace": "正在读取终端：$1",
+    "requireAscii": true,
+    "id": "reading-terminal-cmd"
+  },
+  {
+    "pattern": "^Read terminal:\\s*(.+)$",
+    "flags": "i",
+    "replace": "已读取终端：$1",
+    "requireAscii": true,
+    "id": "read-terminal-cmd"
+  },
+  {
+    "pattern": "^Screenshot for (.+)$",
+    "flags": "i",
+    "replace": "$1 的截图",
+    "requireAscii": true,
+    "id": "screenshot-for-step"
+  },
+  {
+    "pattern": "^Self \\(([^)]+)\\)$",
+    "flags": "i",
+    "replace": "本人（$1）",
+    "requireAscii": true,
+    "id": "self-with-user"
+  },
+  {
+    "pattern": "^Matches (\\d+) of (\\d+) event types?$",
+    "flags": "i",
+    "replace": "匹配 $1 / $2 种事件类型",
+    "requireAscii": true,
+    "id": "matches-n-of-m-events"
+  },
+  {
+    "pattern": "^Error while running:\\s*(.+)$",
+    "flags": "i",
+    "replace": "运行时出错：$1",
+    "requireAscii": true,
+    "id": "error-while-running-cmd"
+  },
+  {
+    "pattern": "^Run failed:\\s*(.+)$",
+    "flags": "i",
+    "replace": "运行失败：$1",
+    "requireAscii": true,
+    "id": "run-failed-err"
+  },
+  {
+    "pattern": "^Automation error:\\s*(.+)$",
+    "flags": "i",
+    "replace": "自动化错误：$1",
+    "requireAscii": true,
+    "id": "automation-error-err"
+  },
+  {
+    "pattern": "^Failed to load instances:\\s*(.+)$",
+    "flags": "i",
+    "replace": "加载实例失败：$1",
+    "requireAscii": true,
+    "id": "failed-load-instances"
+  },
+  {
+    "pattern": "^Showing all (\\d+) instances$",
+    "flags": "i",
+    "replace": "已显示全部 $1 个实例",
+    "requireAscii": true,
+    "id": "showing-all-n-instances"
+  },
+  {
+    "pattern": "^Showing (\\d+) of (\\d+) instances$",
+    "flags": "i",
+    "replace": "已显示 $1 / $2 个实例",
+    "requireAscii": true,
+    "id": "showing-n-of-m-instances"
+  },
+  {
+    "pattern": "^([^.!?\\n]{1,60}) is not responding\\.$",
+    "flags": "i",
+    "replace": "$1 无响应。",
+    "requireAscii": true,
+    "id": "host-not-responding"
+  },
+  {
+    "pattern": "^Connecting to ([^.!?\\n]{1,60})\\.\\.\\.$",
+    "flags": "i",
+    "replace": "正在连接到 $1...",
+    "requireAscii": true,
+    "id": "connecting-to-host"
+  },
+  {
+    "pattern": "^([^.!?\\n]{1,60}) is read-only\\.$",
+    "flags": "i",
+    "replace": "$1 为只读。",
+    "requireAscii": true,
+    "id": "host-is-read-only"
+  },
+  {
+    "pattern": "^([^.!?\\n]{1,60}) is offline\\.?$",
+    "flags": "i",
+    "replace": "$1 已离线。",
+    "requireAscii": true,
+    "id": "host-is-offline"
+  },
+  {
+    "pattern": "^([^.!?\\n]{1,60}) runs an older version of Antigravity\\.$",
+    "flags": "i",
+    "replace": "$1 运行的是旧版 Antigravity。",
+    "requireAscii": true,
+    "id": "host-runs-older-agy"
+  },
+  {
+    "pattern": "^Update Antigravity on ([^.!?\\n]{1,60}) to continue here\\.$",
+    "flags": "i",
+    "replace": "请先更新 $1 上的 Antigravity 以在此继续。",
+    "requireAscii": true,
+    "id": "update-agy-on-host"
+  },
+  {
+    "pattern": "^([^·\\n]{1,50}) · paused$",
+    "flags": "i",
+    "replace": "$1 · 已暂停",
+    "requireAscii": true,
+    "id": "status-dot-paused"
+  },
+  {
+    "pattern": "^([^·\\n]{1,50}) · Offline$",
+    "flags": "i",
+    "replace": "$1 · 离线",
+    "requireAscii": true,
+    "id": "status-dot-offline"
+  },
+  {
+    "pattern": "^([^·\\n]{1,50}) · Connected$",
+    "flags": "i",
+    "replace": "$1 · 已连接",
+    "requireAscii": true,
+    "id": "status-dot-connected"
+  },
+  {
+    "pattern": "^([^·\\n]{1,50}) · Expired$",
+    "flags": "i",
+    "replace": "$1 · 已过期",
+    "requireAscii": true,
+    "id": "status-dot-expired"
+  },
+  {
+    "pattern": "^([^·\\n]{1,50}) · Not signed in$",
+    "flags": "i",
+    "replace": "$1 · 未登录",
+    "requireAscii": true,
+    "id": "status-dot-not-signed-in"
+  },
+  {
+    "pattern": "^Detached at ([A-Za-z0-9._/-]+)$",
+    "flags": "i",
+    "replace": "分离头指针于 $1",
+    "requireAscii": true,
+    "id": "detached-at-ref"
+  },
+  {
+    "pattern": "^Checked out in (.+)$",
+    "flags": "i",
+    "replace": "已在 $1 中检出",
+    "requireAscii": true,
+    "id": "checked-out-in-wt"
+  },
+  {
+    "pattern": "^Branch (.+) no longer exists$",
+    "flags": "i",
+    "replace": "分支 $1 已不存在",
+    "requireAscii": true,
+    "id": "branch-no-longer-exists"
+  },
+  {
+    "pattern": "^Committed to (.+)\\.$",
+    "flags": "i",
+    "replace": "已提交至 $1。",
+    "requireAscii": true,
+    "id": "committed-to-branch"
+  },
+  {
+    "pattern": "^All changes since (.+)$",
+    "flags": "i",
+    "replace": "自 $1 以来的全部更改",
+    "requireAscii": true,
+    "id": "all-changes-since-ref"
+  },
+  {
+    "pattern": "^Comment on page (\\d+)$",
+    "flags": "i",
+    "replace": "第 $1 页上的评论",
+    "requireAscii": true,
+    "id": "comment-on-page-n"
+  },
+  {
+    "pattern": "^Bounding box on page (\\d+)$",
+    "flags": "i",
+    "replace": "第 $1 页上的边界框",
+    "requireAscii": true,
+    "id": "bounding-box-on-page-n"
+  },
+  {
+    "pattern": "^Go to page (\\d+)$",
+    "flags": "i",
+    "replace": "跳转到第 $1 页",
+    "requireAscii": true,
+    "id": "go-to-page-n"
+  },
+  {
+    "pattern": "^Go to slide (\\d+)$",
+    "flags": "i",
+    "replace": "跳转到第 $1 张幻灯片",
+    "requireAscii": true,
+    "id": "go-to-slide-n"
+  },
+  {
+    "pattern": "^Go to #(\\d+) on the Board$",
+    "flags": "i",
+    "replace": "跳转到协作板 #$1",
+    "requireAscii": true,
+    "id": "swarm-go-to-seq"
+  },
+  {
+    "pattern": "^Runs on ([^.!?\\n]{1,60})$",
+    "flags": "i",
+    "replace": "运行于 $1",
+    "requireAscii": true,
+    "id": "swarm-runs-on"
+  },
+  {
+    "pattern": "^Open @([A-Za-z0-9_-]+)$",
+    "flags": "i",
+    "replace": "打开 @$1",
+    "requireAscii": true,
+    "id": "swarm-open-at-agent"
+  },
+  {
+    "pattern": "^Exporting (\\d+)%$",
+    "flags": "i",
+    "replace": "正在导出 $1%",
+    "requireAscii": true,
+    "id": "swarm-exporting-pct"
+  },
+  {
+    "pattern": "^Show ([\\d,]+) more$",
+    "flags": "i",
+    "replace": "展开另外 $1 项",
+    "requireAscii": true,
+    "id": "show-n-more"
   }
 ]
