@@ -1342,5 +1342,19 @@
     "replace": "展开另外 $1 项",
     "requireAscii": true,
     "id": "show-n-more"
+  },
+  {
+    "pattern": "^Upgrade to Antigravity (v?[0-9]+\\.[0-9.]+)$",
+    "flags": "i",
+    "replace": "升级到 Antigravity $1",
+    "requireAscii": true,
+    "id": "upgrade-to-antigravity-ver"
+  },
+  {
+    "pattern": "^Antigravity is now available to Google Workspace accounts\\.\\s+Upgrade to (v?[0-9]+\\.[0-9.]+) today to get all of the capabilities!?$",
+    "flags": "i",
+    "replace": "Antigravity 现已向 Google Workspace 账号开放。立即升级到 $1，体验全部功能！",
+    "requireAscii": true,
+    "id": "workspace-upgrade-capabilities"
   }
 ]

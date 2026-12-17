@@ -5704,5 +5704,12 @@
   "Standing by": "待命中",
   "No posts yet": "暂无动态",
   "The coordinator asked. Answer it in its chat.": "协调者发起了提问，请前往其对话窗口回复。",
-  "Frames": "帧列表"
+  "Frames": "帧列表",
+  "Antigravity is now available to Google Workspace accounts.": "Antigravity 现已向 Google Workspace 账号开放。",
+  "Agent Threads": "智能体线程",
+  "Explore other marketplace plugins": "探索插件市场中的其他插件",
+  "Nothing to export yet.": "暂无可导出的内容。",
+  "Canvas 2D context unavailable": "Canvas 2D 上下文不可用",
+  "Could not download GIF from embedded pane.": "无法从嵌入面板下载 GIF。",
+  "Could not export GIF.": "无法导出 GIF。"
 }

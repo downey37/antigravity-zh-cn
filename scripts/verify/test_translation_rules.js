@@ -1722,6 +1722,16 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   assert.strictEqual(api.translateString('Go to #12 on the Board'), '跳转到消息板 #12');
   assert.strictEqual(api.translateString('Show 43 More'), '展开另外 43 项');
   assert.strictEqual(api.translateString('Show 1,200 more'), '展开另外 1,200 项');
+  assert.strictEqual(api.translateString('Upgrade to Antigravity 2.41.1'), '升级到 Antigravity 2.41.1');
+  assert.strictEqual(
+    api.translateString('Antigravity is now available to Google Workspace accounts. Upgrade to 2.41.1 today to get all of the capabilities!'),
+    'Antigravity 现已向 Google Workspace 账号开放。立即升级到 2.41.1，体验全部功能！'
+  );
+  assert.strictEqual(api.translateString('Antigravity is now available to Google Workspace accounts.'), 'Antigravity 现已向 Google Workspace 账号开放。');
+  assert.strictEqual(api.translateString('Agent Threads'), '智能体线程');
+  assert.strictEqual(api.translateString('Explore other marketplace plugins'), '探索插件市场中的其他插件');
+  assert.strictEqual(api.translateString('Nothing to export yet.'), '暂无可导出的内容。');
+  assert.strictEqual(api.translateString('Could not export GIF.'), '无法导出 GIF。');
 
   const zhStart = performance.now();
   for (let i = 0; i < 1000; i++) {
