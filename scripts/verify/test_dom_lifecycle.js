@@ -762,6 +762,22 @@ function runDomLifecycleVerification(i18nCode) {
   assert.strictEqual(otaMenuItem.getAttribute('data-antigravity-i18n-update-badge'), null);
   assert.strictEqual(otaMenuItem.getAttribute('title'), null);
 
+  // Installing state shows localized downloading text & tooltip on menu item, then restores cleanly
+  rZh.sb.window.__antigravitySetUpdateBadgeState({
+    hasUpdate: true,
+    kind: 'engine',
+    engineUpdate: { engineVersion: '1.1.0', minEngineVersion: '0.3.0', required: false, releaseUrl: '', notes: '' },
+    packUpdate: null,
+    installingVersion: '1.1.0'
+  });
+  assert.strictEqual(otaMenuItem.textContent, 'Updating i18n Patch...');
+  assert(otaMenuItem.getAttribute('title').includes('1.1.0'));
+  redesignToggles[0]._listeners.click[0]({ stopPropagation() {} });
+  assert.strictEqual(rZh.sb.window.__antigravityIsI18nEnabled(), true);
+  assert.strictEqual(otaMenuItem.textContent, '正在更新汉化补丁...');
+  rZh.sb.window.__antigravitySetUpdateBadgeState({ hasUpdate: false, kind: '', engineUpdate: null, packUpdate: null, installingVersion: '' });
+  assert.strictEqual(otaMenuItem.textContent, '检查汉化更新');
+
   // Classic title-menu-bar first item & popup also sync update badge cleanly
   const classicFirstItem = new DomElement('BUTTON');
   classicFirstItem.setAttribute('data-testid', 'title-menu-bar-item');

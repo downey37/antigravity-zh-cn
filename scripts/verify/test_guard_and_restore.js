@@ -170,13 +170,34 @@ async function runGuardProxyAndRestoreVerification() {
   }
 
   const vm = require('vm');
-  // 5. auto_patch_on_update PID parsing & safety guards
-  const { parseTargetPid, isRunning } = require('../auto_patch_on_update');
+  // 5. auto_patch_on_update PID parsing, cache-dir parsing, staged runtime cleanup & safety guards
+  const { parseTargetPid, parseCacheDirArg, isRunning, cleanupStagedRuntimeArtifacts } = require('../auto_patch_on_update');
   assert.strictEqual(parseTargetPid(['node', 'auto.js', '--watch-after-quit', '--no-relaunch']), null);
   assert.strictEqual(parseTargetPid(['node', 'auto.js', '--watch-after-quit', '98765']), 98765);
   assert.strictEqual(isRunning(NaN), false);
   assert.strictEqual(isRunning(0), false);
   assert.strictEqual(isRunning(-10), false);
+  assert.strictEqual(parseCacheDirArg(['node', 'auto.js', '--apply-upgrade', '--cache-dir', '/tmp/i18n-cache']), path.resolve('/tmp/i18n-cache'));
+
+  const tmpStageClean = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-stage-clean-'));
+  try {
+    const rtParent = path.join(tmpStageClean, 'patch-runtime');
+    const oldVerDir = path.join(rtParent, 'v1.0.0');
+    const staleTmpDir = path.join(rtParent, '.staging-1.1.0-999');
+    const activeVerDir = path.join(rtParent, 'v1.1.0');
+    fs.mkdirSync(path.join(activeVerDir, 'build'), { recursive: true });
+    fs.mkdirSync(oldVerDir, { recursive: true });
+    fs.mkdirSync(staleTmpDir, { recursive: true });
+    fs.writeFileSync(path.join(activeVerDir, 'build', 'app.asar'), 'redundant');
+    fs.writeFileSync(path.join(activeVerDir, 'package.json'), '{"version":"1.1.0"}');
+    cleanupStagedRuntimeArtifacts(tmpStageClean, activeVerDir);
+    assert.strictEqual(fs.existsSync(path.join(activeVerDir, 'build', 'app.asar')), false, 'Redundant staged build/app.asar must be removed');
+    assert.strictEqual(fs.existsSync(oldVerDir), false, 'Older patch-runtime/v* directory must be cleaned up');
+    assert.strictEqual(fs.existsSync(staleTmpDir), false, 'Stale .staging-* directory must be cleaned up');
+    assert.strictEqual(fs.existsSync(path.join(activeVerDir, 'package.json')), true, 'Active patch-runtime directory must be preserved');
+  } finally {
+    fs.rmSync(tmpStageClean, { recursive: true, force: true });
+  }
 
   // 6. languageServer.js proxyHook template literal syntax & runtime behavior in VM
   const coreSrc = fs.readFileSync(path.resolve(__dirname, '..', 'i18n_core.js'), 'utf8');

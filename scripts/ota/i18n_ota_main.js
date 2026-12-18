@@ -1,17 +1,24 @@
 'use strict';
 
+const { spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
 const https = require('https');
 const os = require('os');
 const path = require('path');
+const zlib = require('zlib');
 
 const SUPPORTED_SCHEMA_VERSION = 1;
 const DEFAULT_INITIAL_DELAY_MS = 3000;
 const DEFAULT_POLL_INTERVAL_MS = 2 * 60 * 60 * 1000; // 2 hours
 const DEFAULT_FETCH_TIMEOUT_MS = 5000;
+const UPGRADE_FETCH_TIMEOUT_MS = 60 * 1000;
 const MAX_PACK_BYTES = 4 * 1024 * 1024;
+const MAX_PORTABLE_ZIP_BYTES = 25 * 1024 * 1024;
+const MAX_ZIP_ENTRIES = 2000;
+const MAX_ZIP_UNCOMPRESSED_BYTES = 80 * 1024 * 1024;
+const DEFAULT_REPO_URL = 'https://github.com/downey37/antigravity-zh-cn';
 const DEFAULT_BASE_URLS = [
   'https://raw.githubusercontent.com/downey37/antigravity-zh-cn/ota-dist',
   'https://cdn.jsdelivr.net/gh/downey37/antigravity-zh-cn@ota-dist'
@@ -387,6 +394,266 @@ function nodeHttpFetchText(urlStr, headers, timeoutMs, reqOptions = {}, redirect
   });
 }
 
+let _crc32Table = null;
+function computeCrc32(buf) {
+  if (typeof zlib.crc32 === 'function') {
+    return zlib.crc32(buf) >>> 0;
+  }
+  if (!_crc32Table) {
+    _crc32Table = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) {
+        c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      }
+      _crc32Table[i] = c >>> 0;
+    }
+  }
+  let crc = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    crc = _crc32Table[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function parseSha256File(rawText) {
+  const lines = String(rawText || '').split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (!trimmed) continue;
+    const m = trimmed.match(/^([a-fA-F0-9]{64})(?:[\s*]+.+)?$/);
+    if (m) return m[1].toLowerCase();
+  }
+  return null;
+}
+
+function resolvePortableAssetUrls(info) {
+  if (!info || typeof info !== 'object') return null;
+  const rawVer = String(info.engineVersion || info.minEngineVersion || '').trim().replace(/^v/i, '');
+  if (!/^\d+\.\d+\.\d+$/.test(rawVer)) return null;
+  let repoBase = DEFAULT_REPO_URL;
+  const rawRel = typeof info.releaseUrl === 'string' ? info.releaseUrl.trim() : '';
+  if (rawRel) {
+    try {
+      const u = new URL(rawRel);
+      const repoMatch = u.pathname.match(/^(\/[^/]+\/[^/]+)(?:\/|$)/);
+      if (repoMatch) {
+        repoBase = `${u.origin}${repoMatch[1]}`;
+      }
+    } catch (_) {}
+  }
+  const zipName = `antigravity-zh-cn-v${rawVer}-portable.zip`;
+  const zipUrl = (typeof info.portableUrl === 'string' && info.portableUrl.trim())
+    ? info.portableUrl.trim()
+    : `${repoBase}/releases/download/v${rawVer}/${zipName}`;
+  const shaUrl = (typeof info.portableSha256Url === 'string' && info.portableSha256Url.trim())
+    ? info.portableSha256Url.trim()
+    : `${zipUrl}.sha256`;
+  const expectedSha = (typeof info.portableSha256 === 'string' && /^[a-fA-F0-9]{64}$/.test(info.portableSha256.trim()))
+    ? info.portableSha256.trim().toLowerCase()
+    : '';
+  return { version: rawVer, zipName, zipUrl, shaUrl, expectedSha };
+}
+
+function isSafeUpgradeUrl(urlStr, allowInsecureLocal = false) {
+  try {
+    const u = new URL(String(urlStr || '').trim());
+    if (u.protocol === 'https:') return true;
+    if (allowInsecureLocal && u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost')) {
+      return true;
+    }
+    return false;
+  } catch (_) {
+    return false;
+  }
+}
+
+function extractZipSafely(zipBuffer, destDir, opts = {}) {
+  if (!Buffer.isBuffer(zipBuffer) || zipBuffer.length < 22) {
+    throw new Error('Invalid ZIP archive (too small)');
+  }
+  const maxEntries = typeof opts.maxEntries === 'number' ? opts.maxEntries : MAX_ZIP_ENTRIES;
+  const maxTotalBytes = typeof opts.maxTotalBytes === 'number' ? opts.maxTotalBytes : MAX_ZIP_UNCOMPRESSED_BYTES;
+  const minEocd = Math.max(0, zipBuffer.length - 22 - 65535);
+  let eocdPos = -1;
+  for (let pos = zipBuffer.length - 22; pos >= minEocd; pos--) {
+    if (zipBuffer.readUInt32LE(pos) === 0x06054b50) {
+      const commentLen = zipBuffer.readUInt16LE(pos + 20);
+      if (pos + 22 + commentLen === zipBuffer.length) {
+        eocdPos = pos;
+        break;
+      }
+    }
+  }
+  if (eocdPos === -1) {
+    throw new Error('Invalid ZIP archive (missing EOCD header)');
+  }
+
+  const totalEntries = zipBuffer.readUInt16LE(eocdPos + 10);
+  const cdSize = zipBuffer.readUInt32LE(eocdPos + 12);
+  const cdOffset = zipBuffer.readUInt32LE(eocdPos + 16);
+  if (totalEntries === 0 || totalEntries > maxEntries || totalEntries === 0xffff) {
+    throw new Error(`Invalid ZIP entry count: ${totalEntries}`);
+  }
+  if (cdOffset + cdSize > eocdPos) {
+    throw new Error('Invalid ZIP central directory bounds');
+  }
+
+  const resolvedDest = path.resolve(destDir);
+  fs.mkdirSync(resolvedDest, { recursive: true });
+  const destPrefix = resolvedDest.endsWith(path.sep) ? resolvedDest : `${resolvedDest}${path.sep}`;
+
+  let offset = cdOffset;
+  let totalUncompressed = 0;
+  const extracted = [];
+
+  for (let i = 0; i < totalEntries; i++) {
+    if (offset + 46 > cdOffset + cdSize || zipBuffer.readUInt32LE(offset) !== 0x02014b50) {
+      throw new Error(`Corrupt ZIP central directory entry at index ${i}`);
+    }
+    const flags = zipBuffer.readUInt16LE(offset + 8);
+    const method = zipBuffer.readUInt16LE(offset + 10);
+    const crcExpected = zipBuffer.readUInt32LE(offset + 16);
+    const compSize = zipBuffer.readUInt32LE(offset + 20);
+    const uncompSize = zipBuffer.readUInt32LE(offset + 24);
+    const nameLen = zipBuffer.readUInt16LE(offset + 28);
+    const extraLen = zipBuffer.readUInt16LE(offset + 30);
+    const commentLen = zipBuffer.readUInt16LE(offset + 32);
+    const extAttr = zipBuffer.readUInt32LE(offset + 38);
+    const lfhOffset = zipBuffer.readUInt32LE(offset + 42);
+
+    if ((flags & 1) !== 0) {
+      throw new Error('Encrypted ZIP entries are not supported');
+    }
+    if (method !== 0 && method !== 8) {
+      throw new Error(`Unsupported ZIP compression method: ${method}`);
+    }
+    const unixMode = (extAttr >>> 16) & 0xffff;
+    if ((unixMode & 0o170000) === 0o120000) {
+      throw new Error('Symlinks inside ZIP archives are rejected for security');
+    }
+
+    const rawName = zipBuffer.subarray(offset + 46, offset + 46 + nameLen).toString('utf8');
+    offset += 46 + nameLen + extraLen + commentLen;
+
+    const normName = rawName.replace(/\\/g, '/');
+    if (!normName || normName.includes('\0') || normName.startsWith('/') || /^[A-Za-z]:/.test(normName)) {
+      throw new Error(`Unsafe ZIP entry path: ${rawName}`);
+    }
+    const segments = normName.split('/').filter((s) => s.length > 0);
+    if (segments.some((s) => s === '.' || s === '..')) {
+      throw new Error(`Path traversal detected in ZIP entry: ${rawName}`);
+    }
+    if (segments.length === 0) continue;
+
+    const targetPath = path.resolve(resolvedDest, ...segments);
+    if (targetPath !== resolvedDest && !targetPath.startsWith(destPrefix)) {
+      throw new Error(`ZIP entry escapes destination directory: ${rawName}`);
+    }
+
+    const isDir = normName.endsWith('/') || ((unixMode & 0o170000) === 0o040000);
+    if (isDir) {
+      fs.mkdirSync(targetPath, { recursive: true });
+      continue;
+    }
+
+    totalUncompressed += uncompSize;
+    if (totalUncompressed > maxTotalBytes) {
+      throw new Error('ZIP uncompressed size exceeds safety limit');
+    }
+
+    if (lfhOffset + 30 > zipBuffer.length || zipBuffer.readUInt32LE(lfhOffset) !== 0x04034b50) {
+      throw new Error(`Corrupt ZIP local file header for ${rawName}`);
+    }
+    const lfhNameLen = zipBuffer.readUInt16LE(lfhOffset + 26);
+    const lfhExtraLen = zipBuffer.readUInt16LE(lfhOffset + 28);
+    const dataStart = lfhOffset + 30 + lfhNameLen + lfhExtraLen;
+    const dataEnd = dataStart + compSize;
+    if (dataEnd > zipBuffer.length) {
+      throw new Error(`Truncated ZIP entry data for ${rawName}`);
+    }
+
+    const compData = zipBuffer.subarray(dataStart, dataEnd);
+    const outBuf = method === 0
+      ? compData
+      : zlib.inflateRawSync(compData, { maxOutputLength: Math.max(uncompSize + 1024, 16 * 1024 * 1024) });
+    if (outBuf.length !== uncompSize) {
+      throw new Error(`ZIP uncompressed size mismatch for ${rawName}`);
+    }
+    const actualCrc = computeCrc32(outBuf);
+    if (actualCrc !== crcExpected) {
+      throw new Error(`ZIP CRC-32 mismatch for ${rawName}`);
+    }
+
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    fs.writeFileSync(targetPath, outBuf);
+    if (process.platform !== 'win32' && (unixMode & 0o111) !== 0) {
+      try { fs.chmodSync(targetPath, unixMode & 0o777); } catch (_) {}
+    }
+    extracted.push(segments.join('/'));
+  }
+
+  return extracted;
+}
+
+function nodeHttpFetchBuffer(urlStr, headers, timeoutMs, maxBytes, allowInsecureLocal = false, redirectDepth = 0) {
+  return new Promise((resolve, reject) => {
+    let parsed;
+    try {
+      parsed = new URL(urlStr);
+    } catch (err) {
+      return reject(err);
+    }
+    if (!isSafeUpgradeUrl(urlStr, allowInsecureLocal)) {
+      return reject(new Error(`Refused insecure redirect/download URL: ${urlStr}`));
+    }
+    const reqHeaders = {
+      'Accept-Encoding': 'identity',
+      'User-Agent': 'antigravity-zh-cn-ota/1',
+      ...(headers || {})
+    };
+    const client = parsed.protocol === 'https:' ? https : http;
+    const req = client.request(
+      parsed,
+      {
+        method: 'GET',
+        headers: reqHeaders,
+        timeout: timeoutMs
+      },
+      (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirectDepth < 6) {
+          res.resume();
+          const nextUrl = new URL(res.headers.location, parsed).toString();
+          return nodeHttpFetchBuffer(nextUrl, headers, timeoutMs, maxBytes, allowInsecureLocal, redirectDepth + 1).then(resolve, reject);
+        }
+        const chunks = [];
+        let total = 0;
+        res.on('error', reject);
+        res.on('data', (chunk) => {
+          total += chunk.length;
+          if (total > maxBytes) {
+            req.destroy(new Error('Response exceeds max allowed size'));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on('end', () => {
+          resolve({
+            status: res.statusCode || 0,
+            etag: res.headers.etag || '',
+            buffer: Buffer.concat(chunks)
+          });
+        });
+      }
+    );
+    req.on('timeout', () => {
+      req.destroy(new Error(`Request timeout after ${timeoutMs}ms`));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
 function createOtaController(options = {}) {
   const electronMod = options.electron !== undefined ? options.electron : safeRequireElectron();
   const env = options.env || process.env;
@@ -460,6 +727,10 @@ function createOtaController(options = {}) {
   const packCachePath = path.join(cacheDir, 'dict-pack.json');
   const stateCachePath = path.join(cacheDir, 'state.json');
   const mtCachePath = path.join(cacheDir, 'dynamic-mt-cache.json');
+  const upgradeStatusPath = path.join(cacheDir, 'upgrade-status.json');
+  const patchRuntimeRoot = path.join(cacheDir, 'patch-runtime');
+  const upgradeTimeoutMs = typeof options.upgradeTimeoutMs === 'number' ? options.upgradeTimeoutMs : UPGRADE_FETCH_TIMEOUT_MS;
+  const allowInsecureUpgradeUrls = Boolean(options.allowInsecureUpgradeUrls);
 
   let state = {
     etag: '',
@@ -490,6 +761,8 @@ function createOtaController(options = {}) {
   let pollTimer = null;
   let inFlightCheck = null;
   let inFlightManual = false;
+  let inFlightUpgrade = null;
+  let upgradeInProgress = null;
   const trackedWebContents = new Set();
   const languageChangeListeners = new Set();
   const autoMtChangeListeners = new Set();
@@ -505,11 +778,14 @@ function createOtaController(options = {}) {
       : SUPPORTED_SCHEMA_VERSION;
     const required = Boolean(raw.required);
     const releaseUrl = typeof raw.releaseUrl === 'string' ? raw.releaseUrl.trim() : '';
+    const portableUrl = typeof raw.portableUrl === 'string' ? raw.portableUrl.trim() : '';
+    const portableSha256Url = typeof raw.portableSha256Url === 'string' ? raw.portableSha256Url.trim() : '';
+    const portableSha256 = typeof raw.portableSha256 === 'string' ? raw.portableSha256.trim().toLowerCase() : '';
     const notes = typeof raw.notes === 'string' ? raw.notes.trim() : '';
     if (!engineVersion && !minEngineVersion && schemaVersion <= SUPPORTED_SCHEMA_VERSION) {
       return null;
     }
-    return {
+    const out = {
       engineVersion,
       minEngineVersion,
       schemaVersion,
@@ -517,6 +793,10 @@ function createOtaController(options = {}) {
       releaseUrl,
       notes
     };
+    if (portableUrl) out.portableUrl = portableUrl;
+    if (portableSha256Url) out.portableSha256Url = portableSha256Url;
+    if (/^[a-f0-9]{64}$/.test(portableSha256)) out.portableSha256 = portableSha256;
+    return out;
   }
 
   function normalizeUnreadPackUpdate(raw) {
@@ -763,6 +1043,70 @@ function createOtaController(options = {}) {
 
   const fetchText = typeof options.fetchText === 'function' ? options.fetchText : defaultFetchText;
 
+  async function defaultFetchBuffer(urlStr, reqHeaders, reqOpts = {}) {
+    const reqTimeout = typeof reqOpts.timeoutMs === 'number' ? reqOpts.timeoutMs : upgradeTimeoutMs;
+    const maxBytes = typeof reqOpts.maxBytes === 'number' ? reqOpts.maxBytes : MAX_PORTABLE_ZIP_BYTES;
+    const netFetch = electronMod && electronMod.net && typeof electronMod.net.fetch === 'function'
+      ? electronMod.net.fetch.bind(electronMod.net)
+      : (typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : null);
+
+    if (netFetch && typeof AbortController !== 'undefined') {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), reqTimeout);
+      try {
+        const res = await netFetch(urlStr, {
+          method: 'GET',
+          headers: reqHeaders || {},
+          signal: controller.signal
+        });
+        const status = res.status;
+        const etag = res.headers && typeof res.headers.get === 'function' ? (res.headers.get('etag') || '') : '';
+        const contentLenRaw = res.headers && typeof res.headers.get === 'function' ? res.headers.get('content-length') : '';
+        const contentLen = contentLenRaw ? Number(contentLenRaw) : NaN;
+        if (!Number.isNaN(contentLen) && contentLen > maxBytes) {
+          throw new Error('Response exceeds max allowed size');
+        }
+        let buffer;
+        if (res.body && typeof res.body.getReader === 'function') {
+          const reader = res.body.getReader();
+          const chunks = [];
+          let totalBytes = 0;
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (value) {
+                totalBytes += value.byteLength || value.length || 0;
+                if (totalBytes > maxBytes) {
+                  try { await reader.cancel(); } catch (_) {}
+                  throw new Error('Response exceeds max allowed size');
+                }
+                chunks.push(Buffer.from(value));
+              }
+            }
+          } finally {
+            if (typeof reader.releaseLock === 'function') {
+              try { reader.releaseLock(); } catch (_) {}
+            }
+          }
+          buffer = Buffer.concat(chunks);
+        } else {
+          const ab = await res.arrayBuffer();
+          if (ab.byteLength > maxBytes) {
+            throw new Error('Response exceeds max allowed size');
+          }
+          buffer = Buffer.from(ab);
+        }
+        return { status, etag, buffer };
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    return nodeHttpFetchBuffer(urlStr, reqHeaders, reqTimeout, maxBytes, allowInsecureUpgradeUrls);
+  }
+
+  const fetchBuffer = typeof options.fetchBuffer === 'function' ? options.fetchBuffer : defaultFetchBuffer;
+
   function applyPackToWebContents(wc, scriptStr) {
     if (!wc || !scriptStr) return;
     if (typeof wc.isDestroyed === 'function' && wc.isDestroyed()) return;
@@ -851,11 +1195,13 @@ function createOtaController(options = {}) {
     const kind = activeEngine
       ? (activeEngine.required ? 'engine_required' : 'engine')
       : (activePackUpdate ? 'pack' : '');
+    const installingVersion = upgradeInProgress && upgradeInProgress.version ? upgradeInProgress.version : '';
     return {
       hasUpdate: Boolean(activeEngine || activePackUpdate),
       kind,
       engineUpdate: activeEngine,
-      packUpdate: activePackUpdate
+      packUpdate: activePackUpdate,
+      ...(installingVersion ? { installingVersion } : {})
     };
   }
 
@@ -1259,8 +1605,302 @@ function createOtaController(options = {}) {
       schemaVersion: manifest && typeof manifest.schemaVersion === 'number' ? manifest.schemaVersion : SUPPORTED_SCHEMA_VERSION,
       required: Boolean(required),
       releaseUrl: manifest && typeof manifest.releaseUrl === 'string' ? manifest.releaseUrl : '',
+      portableUrl: manifest && typeof manifest.portableUrl === 'string' ? manifest.portableUrl : '',
+      portableSha256Url: manifest && typeof manifest.portableSha256Url === 'string' ? manifest.portableSha256Url : '',
+      portableSha256: manifest && typeof manifest.portableSha256 === 'string' ? manifest.portableSha256 : '',
       notes: manifest && typeof manifest.notes === 'string' ? manifest.notes : ''
     });
+  }
+
+  function resolveExtractedPortableRoot(stagingDir, targetVer) {
+    let candidateRoot = null;
+    if (fs.existsSync(path.join(stagingDir, 'package.json'))) {
+      candidateRoot = stagingDir;
+    } else {
+      const entries = fs.readdirSync(stagingDir, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name !== '__MACOSX');
+      if (entries.length === 1 && fs.existsSync(path.join(stagingDir, entries[0].name, 'package.json'))) {
+        candidateRoot = path.join(stagingDir, entries[0].name);
+      }
+    }
+    if (!candidateRoot) {
+      throw new Error('Extracted portable package is missing package.json');
+    }
+
+    const requiredFiles = [
+      'package.json',
+      path.join('scripts', 'auto_patch_on_update.js'),
+      path.join('scripts', 'i18n_core.js'),
+      path.join('scripts', 'patch_antigravity.js'),
+      path.join('assets', 'dictionary.json'),
+      path.join('assets', 'attr_dict.json'),
+      path.join('assets', 'preserve_list.json'),
+      path.join('node_modules', '@electron', 'asar', 'package.json')
+    ];
+    for (let i = 0; i < requiredFiles.length; i++) {
+      if (!fs.existsSync(path.join(candidateRoot, requiredFiles[i]))) {
+        throw new Error(`Extracted portable package is missing required file: ${requiredFiles[i]}`);
+      }
+    }
+
+    const pkg = JSON.parse(fs.readFileSync(path.join(candidateRoot, 'package.json'), 'utf8'));
+    if (!pkg || pkg.name !== 'antigravity-zh-cn') {
+      throw new Error(`Unexpected package name in portable archive: ${pkg && pkg.name}`);
+    }
+    const pkgVer = String(pkg.version || '').trim();
+    if (!/^\d+\.\d+\.\d+$/.test(pkgVer)) {
+      throw new Error(`Invalid package version in portable archive: ${pkgVer}`);
+    }
+    if (targetVer && pkgVer !== targetVer && compareSemver(pkgVer, targetVer) < 0) {
+      throw new Error(`Portable archive version (${pkgVer}) is older than expected (${targetVer})`);
+    }
+    if (compareSemver(pkgVer, builtinMeta.engineVersion) <= 0) {
+      throw new Error(`Portable archive version (${pkgVer}) is not newer than current engine (${builtinMeta.engineVersion})`);
+    }
+
+    const watcherSrc = fs.readFileSync(path.join(candidateRoot, 'scripts', 'auto_patch_on_update.js'), 'utf8');
+    if (!watcherSrc.includes('--apply-upgrade')) {
+      throw new Error(`Portable archive v${pkgVer} does not support in-app --apply-upgrade mode`);
+    }
+
+    return { rootDir: candidateRoot, version: pkgVer };
+  }
+
+  function spawnDetachedUpgradeWatcher(watcherScript, args) {
+    if (typeof options.spawnUpgradeWatcher === 'function') {
+      return Promise.resolve(options.spawnUpgradeWatcher(watcherScript, args));
+    }
+    return new Promise((resolve, reject) => {
+      const candidates = [];
+      if (process.versions && process.versions.electron) {
+        candidates.push({ cmd: process.execPath, extraEnv: { ELECTRON_RUN_AS_NODE: '1' } });
+        candidates.push({ cmd: 'node', extraEnv: null });
+      } else {
+        candidates.push({ cmd: process.execPath, extraEnv: null });
+        candidates.push({ cmd: 'node', extraEnv: null });
+      }
+
+      const trySpawn = (index, lastErr) => {
+        if (index >= candidates.length) {
+          return reject(lastErr || new Error('Failed to spawn upgrade watcher process'));
+        }
+        const { cmd, extraEnv } = candidates[index];
+        try {
+          const spawnOpts = {
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true
+          };
+          if (extraEnv) {
+            spawnOpts.env = { ...process.env, ...extraEnv };
+          }
+          const child = spawn(cmd, [watcherScript, ...args], spawnOpts);
+          let settled = false;
+          child.once('error', (err) => {
+            if (settled) return;
+            settled = true;
+            trySpawn(index + 1, err);
+          });
+          child.once('spawn', () => {
+            if (settled) return;
+            settled = true;
+            try { child.unref(); } catch (_) {}
+            resolve({ pid: child.pid, cmd });
+          });
+        } catch (err) {
+          trySpawn(index + 1, err);
+        }
+      };
+
+      trySpawn(0, null);
+    });
+  }
+
+  function prepareGracefulUpgradeQuit() {
+    flushMtCacheSync();
+    saveStateSync();
+    if (typeof options.prepareQuit === 'function') {
+      try { options.prepareQuit(); } catch (_) {}
+      return;
+    }
+    try {
+      const utilsMod = require('./utils');
+      if (utilsMod && typeof utilsMod.setShowQuitConfirmation === 'function') {
+        utilsMod.setShowQuitConfirmation(false);
+      }
+    } catch (_) {}
+    if (electronMod && electronMod.app && typeof electronMod.app.quit === 'function') {
+      electronMod.app.quit();
+    }
+  }
+
+  function consumePreviousUpgradeStatus() {
+    try {
+      if (!fs.existsSync(upgradeStatusPath)) return null;
+      const parsed = JSON.parse(fs.readFileSync(upgradeStatusPath, 'utf8'));
+      if (!isPlainObject(parsed)) {
+        try { fs.unlinkSync(upgradeStatusPath); } catch (_) {}
+        return null;
+      }
+      if (parsed.status === 'succeeded' || (parsed.toVersion && compareSemver(builtinMeta.engineVersion, parsed.toVersion) >= 0)) {
+        try { fs.unlinkSync(upgradeStatusPath); } catch (_) {}
+        if (cleanupStaleUpdateState()) {
+          saveStateSync();
+          broadcastUpdateBadgeState();
+        }
+        return { ...parsed, status: 'succeeded' };
+      }
+      if (parsed.status === 'failed') {
+        try { fs.unlinkSync(upgradeStatusPath); } catch (_) {}
+        try {
+          if (electronMod && electronMod.Notification && electronMod.Notification.isSupported && electronMod.Notification.isSupported()) {
+            const n = new electronMod.Notification({
+              title: t('汉化补丁自动更新未完成', 'i18n Patch Auto-Update Failed'),
+              body: t(
+                `升级至 v${parsed.toVersion || ''} 时未能写入核心文件，当前汉化不受影响。可点击“检查汉化更新”重试或手动下载。`,
+                `Could not update to v${parsed.toVersion || ''}. Your existing localization is unchanged; retry from "Check i18n Updates" or download manually.`
+              )
+            });
+            n.show();
+          }
+        } catch (_) {}
+        return parsed;
+      }
+      const startedMs = parsed.startedAt ? Date.parse(parsed.startedAt) : NaN;
+      if (!Number.isNaN(startedMs) && Date.now() - startedMs > 10 * 60 * 1000) {
+        try { fs.unlinkSync(upgradeStatusPath); } catch (_) {}
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function installEngineUpdate(engineInfo, opts = {}) {
+    if (inFlightUpgrade) {
+      return inFlightUpgrade;
+    }
+    const work = (async () => {
+      const info = normalizeAvailableEngineUpdate(engineInfo || state.availableEngineUpdate);
+      const asset = resolvePortableAssetUrls(info);
+      if (!info || !asset) {
+        return { status: 'error', error: 'Invalid engine update metadata' };
+      }
+      if (!isSafeUpgradeUrl(asset.zipUrl, allowInsecureUpgradeUrls)) {
+        return { status: 'error', version: asset.version, error: `Refused insecure download URL: ${asset.zipUrl}` };
+      }
+      if (!asset.expectedSha && !isSafeUpgradeUrl(asset.shaUrl, allowInsecureUpgradeUrls)) {
+        return { status: 'error', version: asset.version, error: `Refused insecure SHA-256 URL: ${asset.shaUrl}` };
+      }
+
+      const stagingDir = path.join(patchRuntimeRoot, `.staging-${asset.version}-${process.pid}-${Date.now()}`);
+      upgradeInProgress = { version: asset.version, stage: 'downloading' };
+      broadcastUpdateBadgeState(true);
+
+      try {
+        let expectedSha = asset.expectedSha;
+        if (!expectedSha) {
+          const shaRes = await fetchText(asset.shaUrl, {});
+          if (shaRes.status === 404) {
+            throw new Error(t(
+              `v${asset.version} 便携包尚未上传完成，请稍后重试或前往下载页面。`,
+              `Portable archive for v${asset.version} is not available yet (HTTP 404). Please retry later or download manually.`
+            ));
+          }
+          if (shaRes.status < 200 || shaRes.status >= 300) {
+            throw new Error(`HTTP ${shaRes.status} while fetching ${asset.zipName}.sha256`);
+          }
+          expectedSha = parseSha256File(shaRes.text);
+          if (!expectedSha) {
+            throw new Error(`Malformed SHA-256 checksum file for ${asset.zipName}`);
+          }
+        }
+
+        const zipRes = await fetchBuffer(asset.zipUrl, {}, { timeoutMs: upgradeTimeoutMs, maxBytes: MAX_PORTABLE_ZIP_BYTES });
+        if (zipRes.status === 404) {
+          throw new Error(t(
+            `v${asset.version} 便携包尚未上传完成，请稍后重试或前往下载页面。`,
+            `Portable archive for v${asset.version} is not available yet (HTTP 404). Please retry later or download manually.`
+          ));
+        }
+        if (zipRes.status < 200 || zipRes.status >= 300 || !Buffer.isBuffer(zipRes.buffer)) {
+          throw new Error(`HTTP ${zipRes.status} while downloading ${asset.zipName}`);
+        }
+
+        upgradeInProgress = { version: asset.version, stage: 'verifying' };
+        const actualSha = crypto.createHash('sha256').update(zipRes.buffer).digest('hex');
+        if (actualSha !== expectedSha) {
+          throw new Error(`SHA-256 mismatch (expected ${expectedSha.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
+        }
+
+        upgradeInProgress = { version: asset.version, stage: 'extracting' };
+        extractZipSafely(zipRes.buffer, stagingDir);
+        const { rootDir: extractedRoot, version: verifiedVer } = resolveExtractedPortableRoot(stagingDir, asset.version);
+
+        const finalRuntimeDir = path.join(patchRuntimeRoot, `v${verifiedVer}`);
+        fs.mkdirSync(patchRuntimeRoot, { recursive: true });
+        if (fs.existsSync(finalRuntimeDir)) {
+          fs.rmSync(finalRuntimeDir, { recursive: true, force: true });
+        }
+        if (extractedRoot === stagingDir) {
+          fs.renameSync(stagingDir, finalRuntimeDir);
+        } else {
+          fs.renameSync(extractedRoot, finalRuntimeDir);
+          try { fs.rmSync(stagingDir, { recursive: true, force: true }); } catch (_) {}
+        }
+
+        const watcherScript = path.join(finalRuntimeDir, 'scripts', 'auto_patch_on_update.js');
+        const watcherArgs = ['--apply-upgrade', '--watch-after-quit', String(process.pid), '--cache-dir', cacheDir];
+        atomicWriteFileSync(
+          upgradeStatusPath,
+          JSON.stringify({
+            status: 'pending',
+            fromVersion: builtinMeta.engineVersion,
+            toVersion: verifiedVer,
+            runtimeDir: finalRuntimeDir,
+            startedAt: new Date().toISOString()
+          }, null, 2) + '\n'
+        );
+
+        upgradeInProgress = { version: verifiedVer, stage: 'restarting' };
+        await spawnDetachedUpgradeWatcher(watcherScript, watcherArgs);
+
+        if (!opts.skipQuit) {
+          prepareGracefulUpgradeQuit();
+        }
+        return {
+          status: 'restarting',
+          version: verifiedVer,
+          runtimeDir: finalRuntimeDir,
+          sha256: expectedSha
+        };
+      } catch (err) {
+        try {
+          if (fs.existsSync(stagingDir)) fs.rmSync(stagingDir, { recursive: true, force: true });
+        } catch (_) {}
+        try {
+          if (fs.existsSync(upgradeStatusPath)) {
+            const cur = JSON.parse(fs.readFileSync(upgradeStatusPath, 'utf8'));
+            if (cur && cur.status === 'pending') fs.unlinkSync(upgradeStatusPath);
+          }
+        } catch (_) {}
+        upgradeInProgress = null;
+        broadcastUpdateBadgeState(true);
+        return {
+          status: 'error',
+          version: asset.version,
+          error: err && err.message ? err.message : String(err)
+        };
+      }
+    })().finally(() => {
+      inFlightUpgrade = null;
+      if (upgradeInProgress && upgradeInProgress.stage !== 'restarting') {
+        upgradeInProgress = null;
+        broadcastUpdateBadgeState(true);
+      }
+    });
+
+    inFlightUpgrade = work;
+    return work;
   }
 
   async function showEngineUpdateBox(showBox, dlgTitle, info, opts = {}) {
@@ -1271,6 +1911,7 @@ function createOtaController(options = {}) {
     const alreadyDismissed = isEngineUpdateDismissed(info);
     const syncedPack = opts.syncedPack || null;
     const offlineCached = Boolean(opts.offlineCached);
+    const canAutoInstall = Boolean(resolvePortableAssetUrls(info));
 
     const notesLine = info.notes
       ? t(`\n更新说明：${info.notes}`, `\nRelease notes: ${info.notes}`)
@@ -1305,17 +1946,22 @@ function createOtaController(options = {}) {
 
     const baseDetail = isRequired
       ? t(
-          `最新云端词库需要汉化引擎 v${minVer} 及以上（当前本地版本为 v${builtinMeta.engineVersion}）。\n请下载最新汉化补丁并重新执行一键更新，在此之前本地现有汉化不受影响。`,
-          `The latest Cloud OTA pack requires i18n engine v${minVer}+ (current: v${builtinMeta.engineVersion}).\nPlease download and apply the latest patch; your current localization remains active in the meantime.`
+          `最新云端词库需要汉化引擎 v${minVer} 及以上（当前本地版本为 v${builtinMeta.engineVersion}）。\n点击“立即更新并重启”将自动下载校验并完成升级；在此之前本地现有汉化不受影响。`,
+          `The latest Cloud OTA pack requires i18n engine v${minVer}+ (current: v${builtinMeta.engineVersion}).\nClick "Update & Restart" to download, verify, and apply automatically; your current localization remains active in the meantime.`
         )
       : t(
-          `当前汉化补丁版本：v${builtinMeta.engineVersion}\n最新汉化补丁版本：v${displayVer}\n请下载最新汉化补丁并重新执行一键更新以获取完整功能与修复。`,
-          `Current i18n patch: v${builtinMeta.engineVersion}\nLatest i18n patch: v${displayVer}\nPlease download and apply the latest patch for new features and fixes.`
+          `当前汉化补丁版本：v${builtinMeta.engineVersion}\n最新汉化补丁版本：v${displayVer}\n点击“立即更新并重启”可自动下载校验并完成升级，无需手动解压脚本。`,
+          `Current i18n patch: v${builtinMeta.engineVersion}\nLatest i18n patch: v${displayVer}\nClick "Update & Restart" to download, verify, and apply automatically.`
         );
 
-    const buttons = alreadyDismissed
-      ? [t('前往下载更新', 'Download Update'), t('关闭', 'Close')]
-      : [t('前往下载更新', 'Download Update'), t('忽略此版本', 'Skip This Version'), t('稍后再说', 'Later')];
+    const buttons = canAutoInstall
+      ? (alreadyDismissed
+        ? [t('立即更新并重启', 'Update & Restart'), t('前往下载页面', 'Download Manually'), t('关闭', 'Close')]
+        : [t('立即更新并重启', 'Update & Restart'), t('前往下载页面', 'Download Manually'), t('忽略此版本', 'Skip This Version'), t('稍后再说', 'Later')])
+      : (alreadyDismissed
+        ? [t('前往下载更新', 'Download Update'), t('关闭', 'Close')]
+        : [t('前往下载更新', 'Download Update'), t('忽略此版本', 'Skip This Version'), t('稍后再说', 'Later')]);
+
     const resp = await showBox({
       type: 'info',
       title: dlgTitle,
@@ -1325,9 +1971,37 @@ function createOtaController(options = {}) {
       defaultId: 0,
       cancelId: buttons.length - 1
     });
-    if (resp && resp.response === 0) {
+    if (!resp) return;
+    if (canAutoInstall) {
+      if (resp.response === 0) {
+        const upgRes = await installEngineUpdate(info);
+        if (upgRes && upgRes.status !== 'restarting') {
+          const failResp = await showBox({
+            type: 'warning',
+            title: dlgTitle,
+            message: t('自动更新汉化补丁失败', 'Automatic i18n Patch Update Failed'),
+            detail: t(
+              `自动下载或校验 v${displayVer} 失败，当前汉化不受影响。\n\n错误详情：${upgRes.error || '未知错误'}`,
+              `Failed to download or verify v${displayVer}. Your current localization is unaffected.\n\nDetails: ${upgRes.error || 'Unknown error'}`
+            ),
+            buttons: [t('前往下载页面', 'Open Download Page'), t('确定', 'OK')],
+            defaultId: 0,
+            cancelId: 1
+          });
+          if (failResp && failResp.response === 0) {
+            await openReleaseUrlSafely(info.releaseUrl);
+          }
+        }
+      } else if (resp.response === 1) {
+        await openReleaseUrlSafely(info.releaseUrl);
+      } else if (!alreadyDismissed && resp.response === 2 && targetVer) {
+        dismissEngineUpdate(targetVer);
+      }
+      return;
+    }
+    if (resp.response === 0) {
       await openReleaseUrlSafely(info.releaseUrl);
-    } else if (!alreadyDismissed && resp && resp.response === 1 && targetVer) {
+    } else if (!alreadyDismissed && resp.response === 1 && targetVer) {
       dismissEngineUpdate(targetVer);
     }
   }
@@ -1346,6 +2020,22 @@ function createOtaController(options = {}) {
       ? electronMod.dialog.showMessageBox(focusedWin, opts)
       : electronMod.dialog.showMessageBox(opts));
     try {
+      if (result.status === 'upgrading') {
+        await showBox({
+          type: 'info',
+          title: dlgTitle,
+          message: t(
+            `正在下载并准备汉化补丁 (v${result.version || ''})`,
+            `Downloading i18n Patch (v${result.version || ''})`
+          ),
+          detail: t(
+            '正在下载并校验便携更新包，完成后将自动重启 Antigravity 以应用更新，请稍候。',
+            'Downloading and verifying the portable update package. Antigravity will restart automatically once ready.'
+          ),
+          buttons: [okBtn]
+        });
+        return;
+      }
       if (result.status === 'disabled') {
         await showBox({
           type: 'info',
@@ -1693,6 +2383,13 @@ function createOtaController(options = {}) {
 
   function checkForUpdates(opts = {}) {
     const manual = Boolean(opts && opts.manual);
+    if (upgradeInProgress) {
+      const res = { status: 'upgrading', version: upgradeInProgress.version, packVersion: getActiveVersion() };
+      if (manual) {
+        return showManualDialog(res).then(() => res);
+      }
+      return Promise.resolve(res);
+    }
     if (inFlightCheck) {
       if (manual && !inFlightManual) {
         inFlightManual = true;
@@ -1724,6 +2421,7 @@ function createOtaController(options = {}) {
 
   function startBackgroundSync() {
     loadCachedPackSync();
+    consumePreviousUpgradeStatus();
     if (backgroundStarted || isOtaDisabled()) return;
     backgroundStarted = true;
     initialTimer = setTimeout(() => {
@@ -1779,6 +2477,8 @@ function createOtaController(options = {}) {
     onUpdateBadgeChange,
     dismissEngineUpdate,
     clearUnreadPackUpdate,
+    installEngineUpdate,
+    consumePreviousUpgradeStatus,
     getInitialStateScript,
     t
   };
@@ -1805,6 +2505,11 @@ module.exports = {
   restoreDynamicMtTerms,
   parseGoogleGtxResponse,
   parseOpenAiMtResponse,
+  computeCrc32,
+  parseSha256File,
+  resolvePortableAssetUrls,
+  isSafeUpgradeUrl,
+  extractZipSafely,
   createOtaController,
   getDefaultController,
   registerWebContents: (wc) => getDefaultController().registerWebContents(wc),
@@ -1826,6 +2531,8 @@ module.exports = {
   onUpdateBadgeChange: (fn) => getDefaultController().onUpdateBadgeChange(fn),
   dismissEngineUpdate: (version) => getDefaultController().dismissEngineUpdate(version),
   clearUnreadPackUpdate: () => getDefaultController().clearUnreadPackUpdate(),
+  installEngineUpdate: (info, opts) => getDefaultController().installEngineUpdate(info, opts),
+  consumePreviousUpgradeStatus: () => getDefaultController().consumePreviousUpgradeStatus(),
   getInitialStateScript: () => getDefaultController().getInitialStateScript(),
   t: (zh, en) => getDefaultController().t(zh, en)
 };

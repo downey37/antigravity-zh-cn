@@ -34,7 +34,7 @@ function antigravityI18nBootstrap(
   let AUTO_MT_ENABLED = typeof window !== 'undefined' ? window.__ANTIGRAVITY_I18N_AUTO_MT_ENABLED__ !== false : true;
   function normalizeUpdateBadgeState(raw) {
     if (!raw || typeof raw !== 'object') {
-      return { hasUpdate: false, kind: '', engineUpdate: null, packUpdate: null };
+      return { hasUpdate: false, kind: '', engineUpdate: null, packUpdate: null, installingVersion: '' };
     }
     const engineUpdate = raw.engineUpdate && typeof raw.engineUpdate === 'object'
       ? {
@@ -54,6 +54,7 @@ function antigravityI18nBootstrap(
           notes: typeof raw.packUpdate.notes === 'string' ? raw.packUpdate.notes : ''
         }
       : null;
+    const installingVersion = typeof raw.installingVersion === 'string' ? raw.installingVersion.trim() : '';
     const hasUpdate = Boolean(raw.hasUpdate && (engineUpdate || packUpdate || raw.kind));
     const kind = hasUpdate
       ? (typeof raw.kind === 'string' && raw.kind
@@ -64,7 +65,8 @@ function antigravityI18nBootstrap(
       hasUpdate,
       kind,
       engineUpdate: hasUpdate ? engineUpdate : null,
-      packUpdate: hasUpdate ? packUpdate : null
+      packUpdate: hasUpdate ? packUpdate : null,
+      installingVersion
     };
   }
   let UPDATE_BADGE_STATE = normalizeUpdateBadgeState(
@@ -1424,16 +1426,29 @@ function antigravityI18nBootstrap(
     return Boolean(otaBridge && typeof otaBridge.checkForUpdates === 'function');
   }
 
+  function getOtaMenuItemLabel() {
+    if (UPDATE_BADGE_STATE && UPDATE_BADGE_STATE.installingVersion) {
+      return I18N_ENABLED ? '正在更新汉化补丁...' : 'Updating i18n Patch...';
+    }
+    return I18N_ENABLED ? '检查汉化更新' : 'Check i18n Updates';
+  }
+
   function formatUpdateBadgeTooltip() {
+    if (UPDATE_BADGE_STATE && UPDATE_BADGE_STATE.installingVersion) {
+      const iv = UPDATE_BADGE_STATE.installingVersion;
+      return I18N_ENABLED
+        ? `正在下载并校验汉化补丁 v${iv}，完成后将自动重启`
+        : `Downloading & verifying i18n patch v${iv}; restarting once ready`;
+    }
     if (!canShowUpdateBadge()) return '';
     const eng = UPDATE_BADGE_STATE.engineUpdate;
     const pack = UPDATE_BADGE_STATE.packUpdate;
     if (eng) {
       const ver = eng.engineVersion || eng.minEngineVersion;
       if (I18N_ENABLED) {
-        return ver ? `发现新版汉化补丁 v${ver}，点击查看更新` : '发现新版汉化补丁，点击查看更新';
+        return ver ? `发现新版汉化补丁 v${ver}，点击一键更新` : '发现新版汉化补丁，点击一键更新';
       }
-      return ver ? `New i18n patch v${ver} available — click to view` : 'New i18n patch available — click to view';
+      return ver ? `New i18n patch v${ver} available — click to update` : 'New i18n patch available — click to update';
     }
     if (pack) {
       const pVer = pack.packVersion;
@@ -1448,8 +1463,13 @@ function antigravityI18nBootstrap(
   function applyUpdateBadgeToOtaItem(itemEl) {
     if (!itemEl || itemEl.nodeType !== 1) return;
     ensureMenuItemUpdateDot(itemEl);
+    setBtnLabelText(itemEl, getOtaMenuItemLabel());
     if (canShowUpdateBadge()) {
       setAttrIfChanged(itemEl, 'data-antigravity-i18n-update-badge', 'true');
+      const tip = formatUpdateBadgeTooltip();
+      if (tip) setAttrIfChanged(itemEl, 'title', tip);
+    } else if (UPDATE_BADGE_STATE && UPDATE_BADGE_STATE.installingVersion) {
+      removeAttrIfPresent(itemEl, 'data-antigravity-i18n-update-badge');
       const tip = formatUpdateBadgeTooltip();
       if (tip) setAttrIfChanged(itemEl, 'title', tip);
     } else {
@@ -1851,7 +1871,7 @@ function antigravityI18nBootstrap(
       ? document.documentElement
       : (typeof document.querySelectorAll === 'function' ? document : null);
     if (!queryRoot) return;
-    const otaLabel = I18N_ENABLED ? '检查汉化更新' : 'Check i18n Updates';
+    const otaLabel = getOtaMenuItemLabel();
     const otaBtns = queryRoot.querySelectorAll('[data-antigravity-i18n-ota-item="true"]');
     for (let i = 0; i < otaBtns.length; i++) setBtnLabelText(otaBtns[i], otaLabel);
     const titleToggles = queryRoot.querySelectorAll('[data-antigravity-i18n-titlebar-toggle="true"]');
@@ -1887,7 +1907,7 @@ function antigravityI18nBootstrap(
         Promise.resolve(otaBridge.checkForUpdates()).catch(() => {});
       } catch (_) {}
     };
-    const otaLabel = I18N_ENABLED ? '检查汉化更新' : 'Check i18n Updates';
+    const otaLabel = getOtaMenuItemLabel();
 
     const candidates = [];
     if (rootEl && rootEl.nodeType === 1) {

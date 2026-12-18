@@ -59,6 +59,11 @@ function verifyDeployedAsar({ deployedAsar, projectRoot }) {
     assert(trayCode.includes('_syncTrayLabels') && trayCode.includes('onLanguageChange') && trayCode.includes('切换为英文原文'), 'tray.js must subscribe to onLanguageChange for tray labels');
     assert(asar.statFile(deployedAsar, path.join('dist', 'native_context_dict.json')), 'app.asar must include dist/native_context_dict.json');
     assert(asar.statFile(deployedAsar, path.join('dist', 'i18n_ota.js')), 'app.asar must include dist/i18n_ota.js');
+    const otaCode = asar.extractFile(deployedAsar, path.join('dist', 'i18n_ota.js')).toString('utf8');
+    assert(
+      otaCode.includes('installEngineUpdate') && otaCode.includes('extractZipSafely') && otaCode.includes('consumePreviousUpgradeStatus'),
+      'dist/i18n_ota.js must include in-app self-update engine (installEngineUpdate, extractZipSafely, consumePreviousUpgradeStatus)'
+    );
     assert(asar.statFile(deployedAsar, path.join('dist', 'i18n_meta.json')), 'app.asar must include dist/i18n_meta.json');
     const embeddedMeta = JSON.parse(asar.extractFile(deployedAsar, path.join('dist', 'i18n_meta.json')).toString('utf8'));
     assert.strictEqual(embeddedMeta.schemaVersion, 1, 'dist/i18n_meta.json must have schemaVersion 1');

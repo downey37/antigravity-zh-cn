@@ -74,12 +74,14 @@ function isAsarPatched(targetAsar = asarPath) {
     const mainBuf = asar.extractFile(targetAsar, path.join('dist', 'main.js'));
     if (!mainBuf.includes('function _i18nT(') || !mainBuf.includes('antigravity-i18n-toggle-lang')) return false;
     const i18nBuf = asar.extractFile(targetAsar, path.join('dist', 'i18n.js'));
+    const otaBuf = asar.extractFile(targetAsar, path.join('dist', 'i18n_ota.js'));
     const preloadBuf = asar.extractFile(targetAsar, path.join('dist', 'preload.js'));
     return (
       i18nBuf.includes('antigravity-i18n-titlebar-toggle') &&
       i18nBuf.includes('__antigravitySetAutoMtEnabled') &&
       i18nBuf.includes('__antigravitySetUpdateBadgeState') &&
       i18nBuf.includes('app-logo-menu') &&
+      otaBuf.includes('installEngineUpdate') &&
       preloadBuf.includes('i18n-ota:get-update-badge')
     );
   } catch (_) {

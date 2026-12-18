@@ -9,8 +9,16 @@ const { createMockDomEnv } = require('./mock_dom');
 async function runOtaControllerVerification() {
   const crypto = require('crypto');
   const http = require('http');
+  const zlib = require('zlib');
   const { buildOtaPack, validateOtaRules, loadOtaRulesFile } = require('../build_ota_pack');
-  const { createOtaController } = require('../ota/i18n_ota_main');
+  const {
+    createOtaController,
+    computeCrc32,
+    parseSha256File,
+    resolvePortableAssetUrls,
+    isSafeUpgradeUrl,
+    extractZipSafely
+  } = require('../ota/i18n_ota_main');
 
   // 1. Validate buildOtaPack & declarative rule guards
   const dry = buildOtaPack({ dryRun: true, notes: 'verify-smoke' });
@@ -411,29 +419,29 @@ async function runOtaControllerVerification() {
     assert.strictEqual(bCtrl.getUpdateBadgeState().engineUpdate.engineVersion, '1.1.0');
     assert.strictEqual(makeBadgeCtrl('1.0.0').getUpdateBadgeState().kind, 'engine', 'Engine update badge must persist across restart');
 
-    // (4) Manual check -> "稍后再说" (index 2) keeps dot ON
-    nextDialogResponse = 2;
+    // (4) Manual check -> "稍后再说" (index 3) keeps dot ON
+    nextDialogResponse = 3;
     await bCtrl.checkForUpdates({ manual: true });
     const engDlgLater = badgeDlgs[badgeDlgs.length - 1];
-    assert.deepStrictEqual(engDlgLater.buttons, ['前往下载更新', '忽略此版本', '稍后再说']);
+    assert.deepStrictEqual(engDlgLater.buttons, ['立即更新并重启', '前往下载页面', '忽略此版本', '稍后再说']);
     assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, true, 'Choosing Later must keep engine update dot visible');
 
-    // (5) Manual check -> "前往下载更新" (index 0) opens releaseUrl and keeps dot ON until upgraded or skipped
-    nextDialogResponse = 0;
+    // (5) Manual check -> "前往下载页面" (index 1) opens releaseUrl and keeps dot ON until upgraded or skipped
+    nextDialogResponse = 1;
     await bCtrl.checkForUpdates({ manual: true });
     assert.strictEqual(openedUrls[openedUrls.length - 1], sampleManifest.releaseUrl);
     assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, true, 'Opening download URL must keep dot until upgraded or skipped');
 
-    // (6) Manual check -> "忽略此版本" (index 1) persists dismissedEngineVersion & immediately turns dot OFF
-    nextDialogResponse = 1;
+    // (6) Manual check -> "忽略此版本" (index 2) persists dismissedEngineVersion & immediately turns dot OFF
+    nextDialogResponse = 2;
     await bCtrl.checkForUpdates({ manual: true });
     assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, false, 'Skipping version must clear update dot immediately');
     assert.strictEqual(makeBadgeCtrl('1.0.0').getUpdateBadgeState().hasUpdate, false, 'Skipped engine version must remain hidden after restart');
 
-    // (7) Manual check while already dismissed still shows update dialog with 2 buttons [前往下载更新, 关闭] and keeps dot OFF
-    nextDialogResponse = 1;
+    // (7) Manual check while already dismissed still shows update dialog with 3 buttons [立即更新并重启, 前往下载页面, 关闭] and keeps dot OFF
+    nextDialogResponse = 2;
     await bCtrl.checkForUpdates({ manual: true });
-    assert.deepStrictEqual(badgeDlgs[badgeDlgs.length - 1].buttons, ['前往下载更新', '关闭']);
+    assert.deepStrictEqual(badgeDlgs[badgeDlgs.length - 1].buttons, ['立即更新并重启', '前往下载页面', '关闭']);
     assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, false);
 
     // (8) Newer engine release (1.2.0 > dismissed 1.1.0) re-lights the dot
@@ -445,7 +453,7 @@ async function runOtaControllerVerification() {
 
     // (9) Offline manual check with cached engine update still shows update dialog & allows skip
     remoteOffline = true;
-    nextDialogResponse = 2;
+    nextDialogResponse = 3;
     const bOfflineEng = await bCtrl.checkForUpdates({ manual: true });
     assert.strictEqual(bOfflineEng.status, 'engine_update_available');
     assert.strictEqual(bOfflineEng.offlineCached, true);
@@ -461,6 +469,222 @@ async function runOtaControllerVerification() {
     assert.strictEqual(noOtaBadgeCtrl.getUpdateBadgeState().hasUpdate, false);
     assert(badgeEvents.length >= 2, 'onUpdateBadgeChange must emit state transitions');
     unsubBadge();
+
+    // 2j. In-app one-click self-update: pure Node ZIP security (store/deflate/Zip-Slip/symlink/CRC) + download/SHA-256/stage/spawn/quit + failure fallback
+    const buildTestZip = (entries) => {
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+      for (const entry of entries) {
+        const nameBuf = Buffer.from(entry.name, 'utf8');
+        const rawBuf = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(String(entry.data || ''), 'utf8');
+        const method = entry.method === 0 ? 0 : 8;
+        const compBuf = method === 0 ? rawBuf : zlib.deflateRawSync(rawBuf);
+        const crc = entry.crcOverride !== undefined ? entry.crcOverride : computeCrc32(rawBuf);
+        const extAttr = entry.unixMode !== undefined ? ((entry.unixMode & 0xffff) << 16) >>> 0 : 0;
+
+        const lfh = Buffer.alloc(30);
+        lfh.writeUInt32LE(0x04034b50, 0);
+        lfh.writeUInt16LE(20, 4);
+        lfh.writeUInt16LE(0, 6);
+        lfh.writeUInt16LE(method, 8);
+        lfh.writeUInt32LE(crc, 14);
+        lfh.writeUInt32LE(compBuf.length, 18);
+        lfh.writeUInt32LE(rawBuf.length, 22);
+        lfh.writeUInt16LE(nameBuf.length, 26);
+        lfh.writeUInt16LE(0, 28);
+        localParts.push(lfh, nameBuf, compBuf);
+
+        const cdh = Buffer.alloc(46);
+        cdh.writeUInt32LE(0x02014b50, 0);
+        cdh.writeUInt16LE(0x0314, 4);
+        cdh.writeUInt16LE(20, 6);
+        cdh.writeUInt16LE(0, 8);
+        cdh.writeUInt16LE(method, 10);
+        cdh.writeUInt32LE(crc, 16);
+        cdh.writeUInt32LE(compBuf.length, 20);
+        cdh.writeUInt32LE(rawBuf.length, 24);
+        cdh.writeUInt16LE(nameBuf.length, 28);
+        cdh.writeUInt16LE(0, 30);
+        cdh.writeUInt16LE(0, 32);
+        cdh.writeUInt32LE(extAttr, 38);
+        cdh.writeUInt32LE(offset, 42);
+        centralParts.push(cdh, nameBuf);
+
+        offset += lfh.length + nameBuf.length + compBuf.length;
+      }
+      const cdBuf = Buffer.concat(centralParts);
+      const eocd = Buffer.alloc(22);
+      eocd.writeUInt32LE(0x06054b50, 0);
+      eocd.writeUInt16LE(entries.length, 8);
+      eocd.writeUInt16LE(entries.length, 10);
+      eocd.writeUInt32LE(cdBuf.length, 12);
+      eocd.writeUInt32LE(offset, 16);
+      eocd.writeUInt16LE(0, 20);
+      return Buffer.concat([...localParts, cdBuf, eocd]);
+    };
+
+    // URL & checksum helpers
+    assert.strictEqual(parseSha256File(`${'a'.repeat(64)}  antigravity-zh-cn-v1.1.0-portable.zip\n`), 'a'.repeat(64));
+    assert.strictEqual(parseSha256File('not-a-hash'), null);
+    assert.strictEqual(isSafeUpgradeUrl('https://github.com/downey37/antigravity-zh-cn/releases/download/v1.1.0/a.zip'), true);
+    assert.strictEqual(isSafeUpgradeUrl('http://evil.example.com/a.zip', true), false);
+    assert.strictEqual(isSafeUpgradeUrl('http://127.0.0.1:8080/a.zip', false), false);
+    assert.strictEqual(isSafeUpgradeUrl('http://127.0.0.1:8080/a.zip', true), true);
+    const derivedAssets = resolvePortableAssetUrls({
+      engineVersion: '1.1.0',
+      releaseUrl: 'https://github.com/downey37/antigravity-zh-cn/releases/latest'
+    });
+    assert.strictEqual(
+      derivedAssets.zipUrl,
+      'https://github.com/downey37/antigravity-zh-cn/releases/download/v1.1.0/antigravity-zh-cn-v1.1.0-portable.zip'
+    );
+    assert.strictEqual(derivedAssets.shaUrl, `${derivedAssets.zipUrl}.sha256`);
+
+    // Pure Node ZIP extractor security guards
+    const zipTestRoot = fs.mkdtempSync(path.join(tmpCacheDir, 'zip-sec-'));
+    const slipZip = buildTestZip([{ name: '../escape.txt', data: 'bad' }]);
+    assert.throws(() => extractZipSafely(slipZip, path.join(zipTestRoot, 'slip')), /traversal|Unsafe|escapes/i);
+    const absZip = buildTestZip([{ name: '/etc/passwd', data: 'bad' }]);
+    assert.throws(() => extractZipSafely(absZip, path.join(zipTestRoot, 'abs')), /Unsafe/i);
+    const symZip = buildTestZip([{ name: 'link.txt', data: '/etc/passwd', unixMode: 0o120777 }]);
+    assert.throws(() => extractZipSafely(symZip, path.join(zipTestRoot, 'sym')), /Symlinks/i);
+    const badCrcZip = buildTestZip([{ name: 'hello.txt', data: 'hello world', crcOverride: 0x12345678 }]);
+    assert.throws(() => extractZipSafely(badCrcZip, path.join(zipTestRoot, 'crc')), /CRC-32/i);
+
+    // Build a valid portable archive for v1.2.0 and serve it over local HTTP with 302 redirect
+    const portableRootName = 'antigravity-zh-cn-v1.2.0-portable';
+    const validPortableZip = buildTestZip([
+      { name: `${portableRootName}/package.json`, data: JSON.stringify({ name: 'antigravity-zh-cn', version: '1.2.0' }), method: 8 },
+      { name: `${portableRootName}/scripts/auto_patch_on_update.js`, data: '// --apply-upgrade watcher', method: 8 },
+      { name: `${portableRootName}/scripts/i18n_core.js`, data: '// core', method: 0 },
+      { name: `${portableRootName}/scripts/patch_antigravity.js`, data: '// patch', method: 8 },
+      { name: `${portableRootName}/assets/dictionary.json`, data: '{"Settings":"设置"}', method: 8 },
+      { name: `${portableRootName}/assets/attr_dict.json`, data: '{}', method: 0 },
+      { name: `${portableRootName}/assets/preserve_list.json`, data: '["Antigravity"]', method: 8 },
+      { name: `${portableRootName}/node_modules/@electron/asar/package.json`, data: '{"name":"@electron/asar"}', method: 8 }
+    ]);
+    const validPortableSha = crypto.createHash('sha256').update(validPortableZip).digest('hex');
+
+    let upgServerMode = 'ok';
+    const upgServer = http.createServer((req, res) => {
+      const p = (req.url || '').split('?')[0];
+      if (p === '/v1.2.0.zip.sha256') {
+        if (upgServerMode === '404') { res.writeHead(404); res.end('missing'); return; }
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.end(`${upgServerMode === 'bad_sha' ? '0'.repeat(64) : validPortableSha}  antigravity-zh-cn-v1.2.0-portable.zip\n`);
+        return;
+      }
+      if (p === '/v1.2.0.zip') {
+        res.writeHead(302, { Location: '/cdn/v1.2.0.zip' });
+        res.end();
+        return;
+      }
+      if (p === '/cdn/v1.2.0.zip') {
+        res.writeHead(200, { 'Content-Type': 'application/zip' });
+        res.end(validPortableZip);
+        return;
+      }
+      res.writeHead(404);
+      res.end('not found');
+    });
+    await new Promise((resolve) => upgServer.listen(0, '127.0.0.1', resolve));
+    const upgPort = upgServer.address().port;
+    const upgCacheDir = fs.mkdtempSync(path.join(tmpCacheDir, 'self-upg-'));
+
+    try {
+      const spawnedWatchers = [];
+      let quitPrepared = 0;
+      const upgDlgs = [];
+      const upgNotifs = [];
+      const upgCtrl = createOtaController({
+        electron: {
+          dialog: {
+            showMessageBox: async (...args) => {
+              upgDlgs.push(args[args.length - 1]);
+              return { response: 0 };
+            }
+          },
+          shell: { openExternal: async () => {} },
+          Notification: Object.assign(
+            function MockNotification(opts) {
+              this.opts = opts;
+              this.show = () => { upgNotifs.push(opts); };
+            },
+            { isSupported: () => true }
+          )
+        },
+        cacheDir: upgCacheDir,
+        baseUrls: [`http://127.0.0.1:${upgPort}`],
+        allowInsecureUpgradeUrls: true,
+        builtinMeta: {
+          schemaVersion: 1,
+          engineVersion: '1.0.0',
+          packVersion: '2026.12.18.000000',
+          builtAt: '2026-12-18T00:00:00.000Z'
+        },
+        spawnUpgradeWatcher: (script, args) => {
+          spawnedWatchers.push({ script, args });
+          return { pid: 42424 };
+        },
+        prepareQuit: () => { quitPrepared += 1; },
+        env: {}
+      });
+
+      const engineInfo = {
+        engineVersion: '1.2.0',
+        minEngineVersion: '0.3.0',
+        required: false,
+        releaseUrl: 'https://github.com/downey37/antigravity-zh-cn/releases/latest',
+        portableUrl: `http://127.0.0.1:${upgPort}/v1.2.0.zip`,
+        portableSha256Url: `http://127.0.0.1:${upgPort}/v1.2.0.zip.sha256`
+      };
+
+      // (a) HTTP 404 fails gracefully without spawning watcher or quitting
+      upgServerMode = '404';
+      const r404 = await upgCtrl.installEngineUpdate(engineInfo);
+      assert.strictEqual(r404.status, 'error');
+      assert.strictEqual(spawnedWatchers.length, 0);
+      assert.strictEqual(quitPrepared, 0);
+
+      // (b) Tampered SHA-256 fails cleanly without spawning watcher or leaving pending status
+      upgServerMode = 'bad_sha';
+      const rBadSha = await upgCtrl.installEngineUpdate(engineInfo);
+      assert.strictEqual(rBadSha.status, 'error');
+      assert(rBadSha.error.includes('SHA-256 mismatch'));
+      assert.strictEqual(spawnedWatchers.length, 0);
+      assert.strictEqual(quitPrepared, 0);
+
+      // (c) Happy path: 302 redirect -> SHA-256 verified -> extracted -> staged to patch-runtime/v1.2.0 -> watcher spawned -> graceful quit
+      upgServerMode = 'ok';
+      const rOk = await upgCtrl.installEngineUpdate(engineInfo);
+      assert.strictEqual(rOk.status, 'restarting');
+      assert.strictEqual(rOk.version, '1.2.0');
+      assert.strictEqual(rOk.sha256, validPortableSha);
+      assert.strictEqual(spawnedWatchers.length, 1);
+      assert(spawnedWatchers[0].script.endsWith(path.join('patch-runtime', 'v1.2.0', 'scripts', 'auto_patch_on_update.js')));
+      assert(spawnedWatchers[0].args.includes('--apply-upgrade'));
+      assert(spawnedWatchers[0].args.includes('--watch-after-quit'));
+      assert(spawnedWatchers[0].args.includes('--cache-dir'));
+      assert.strictEqual(quitPrepared, 1);
+      assert(fs.existsSync(path.join(upgCacheDir, 'patch-runtime', 'v1.2.0', 'package.json')));
+      const pendingStatus = JSON.parse(fs.readFileSync(path.join(upgCacheDir, 'upgrade-status.json'), 'utf8'));
+      assert.strictEqual(pendingStatus.status, 'pending');
+      assert.strictEqual(pendingStatus.toVersion, '1.2.0');
+
+      // (d) consumePreviousUpgradeStatus reports failed upgrade notification & removes status file
+      fs.writeFileSync(
+        path.join(upgCacheDir, 'upgrade-status.json'),
+        JSON.stringify({ status: 'failed', toVersion: '1.2.0', error: 'EACCES' }),
+        'utf8'
+      );
+      const consumedFail = upgCtrl.consumePreviousUpgradeStatus();
+      assert.strictEqual(consumedFail.status, 'failed');
+      assert.strictEqual(upgNotifs.length, 1);
+      assert.strictEqual(fs.existsSync(path.join(upgCacheDir, 'upgrade-status.json')), false);
+    } finally {
+      await new Promise((resolve) => upgServer.close(resolve));
+    }
   } finally {
     await new Promise((resolve) => server.close(resolve));
     fs.rmSync(tmpCacheDir, { recursive: true, force: true });
