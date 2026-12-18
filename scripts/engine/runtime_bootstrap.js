@@ -18,6 +18,9 @@ function antigravityI18nBootstrap(
     if (typeof window.__antigravitySetAutoMtEnabled === 'function' && typeof window.__ANTIGRAVITY_I18N_AUTO_MT_ENABLED__ === 'boolean') {
       window.__antigravitySetAutoMtEnabled(window.__ANTIGRAVITY_I18N_AUTO_MT_ENABLED__);
     }
+    if (typeof window.__antigravitySetUpdateBadgeState === 'function' && window.__ANTIGRAVITY_I18N_UPDATE_BADGE__ && typeof window.__ANTIGRAVITY_I18N_UPDATE_BADGE__ === 'object') {
+      window.__antigravitySetUpdateBadgeState(window.__ANTIGRAVITY_I18N_UPDATE_BADGE__);
+    }
     if (typeof window.__antigravitySetI18nEnabled === 'function' && typeof window.__ANTIGRAVITY_I18N_INITIAL_ENABLED__ === 'boolean') {
       window.__antigravitySetI18nEnabled(window.__ANTIGRAVITY_I18N_INITIAL_ENABLED__);
     } else if (window.__antigravityTranslateAll) {
@@ -29,6 +32,44 @@ function antigravityI18nBootstrap(
 
   let I18N_ENABLED = typeof window !== 'undefined' ? window.__ANTIGRAVITY_I18N_INITIAL_ENABLED__ !== false : true;
   let AUTO_MT_ENABLED = typeof window !== 'undefined' ? window.__ANTIGRAVITY_I18N_AUTO_MT_ENABLED__ !== false : true;
+  function normalizeUpdateBadgeState(raw) {
+    if (!raw || typeof raw !== 'object') {
+      return { hasUpdate: false, kind: '', engineUpdate: null, packUpdate: null };
+    }
+    const engineUpdate = raw.engineUpdate && typeof raw.engineUpdate === 'object'
+      ? {
+          engineVersion: typeof raw.engineUpdate.engineVersion === 'string' ? raw.engineUpdate.engineVersion : '',
+          minEngineVersion: typeof raw.engineUpdate.minEngineVersion === 'string' ? raw.engineUpdate.minEngineVersion : '',
+          required: Boolean(raw.engineUpdate.required),
+          releaseUrl: typeof raw.engineUpdate.releaseUrl === 'string' ? raw.engineUpdate.releaseUrl : '',
+          notes: typeof raw.engineUpdate.notes === 'string' ? raw.engineUpdate.notes : ''
+        }
+      : null;
+    const packUpdate = raw.packUpdate && typeof raw.packUpdate === 'object'
+      ? {
+          packVersion: typeof raw.packUpdate.packVersion === 'string' ? raw.packUpdate.packVersion : '',
+          builtAt: typeof raw.packUpdate.builtAt === 'string' ? raw.packUpdate.builtAt : '',
+          dictCount: typeof raw.packUpdate.dictCount === 'number' ? raw.packUpdate.dictCount : 0,
+          attrCount: typeof raw.packUpdate.attrCount === 'number' ? raw.packUpdate.attrCount : 0,
+          notes: typeof raw.packUpdate.notes === 'string' ? raw.packUpdate.notes : ''
+        }
+      : null;
+    const hasUpdate = Boolean(raw.hasUpdate && (engineUpdate || packUpdate || raw.kind));
+    const kind = hasUpdate
+      ? (typeof raw.kind === 'string' && raw.kind
+        ? raw.kind
+        : (engineUpdate ? (engineUpdate.required ? 'engine_required' : 'engine') : (packUpdate ? 'pack' : '')))
+      : '';
+    return {
+      hasUpdate,
+      kind,
+      engineUpdate: hasUpdate ? engineUpdate : null,
+      packUpdate: hasUpdate ? packUpdate : null
+    };
+  }
+  let UPDATE_BADGE_STATE = normalizeUpdateBadgeState(
+    typeof window !== 'undefined' ? window.__ANTIGRAVITY_I18N_UPDATE_BADGE__ : null
+  );
   let dictGeneration = 0;
   const CONTEXT_UPGRADE_ZH_SET = new Set(['新建', '无', '关闭思考', '请求审核', '全自动', '自动', '下一步', '全机', '独立窗口', '读取操作']);
   const ORIG_TEXT = typeof WeakMap === 'function' ? new WeakMap() : null;
@@ -863,7 +904,7 @@ function antigravityI18nBootstrap(
   }
 
   const INJECTED_I18N_SELECTOR =
-    '[data-antigravity-i18n-titlebar-toggle-wrap="true"], [data-antigravity-i18n-titlebar-toggle="true"], [data-antigravity-i18n-titlebar-style="true"], [data-antigravity-i18n-ota-item="true"]';
+    '[data-antigravity-i18n-titlebar-toggle-wrap="true"], [data-antigravity-i18n-titlebar-toggle="true"], [data-antigravity-i18n-titlebar-style="true"], [data-antigravity-i18n-ota-item="true"], [data-antigravity-i18n-update-dot="true"]';
 
   function isInjectedI18nControl(node) {
     if (!node) return false;
@@ -1219,6 +1260,18 @@ function antigravityI18nBootstrap(
     }
   }
 
+  function ensureMenuItemUpdateDot(itemEl) {
+    if (!itemEl || typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+    let dot = itemEl.querySelector ? itemEl.querySelector('[data-antigravity-i18n-update-dot="true"]') : null;
+    if (!dot) {
+      dot = document.createElement('span');
+      dot.setAttribute('data-antigravity-i18n-update-dot', 'true');
+      dot.setAttribute('aria-hidden', 'true');
+      itemEl.appendChild(dot);
+    }
+    return dot;
+  }
+
   function makeTitleMenuButton(optBtn, attrName, labelText, onClickFn) {
     const wrapper = document.createElement('div');
     const btn = document.createElement('button');
@@ -1233,6 +1286,10 @@ function antigravityI18nBootstrap(
       span.textContent = labelText;
     }
     btn.appendChild(span);
+    if (attrName === 'data-antigravity-i18n-ota-item') {
+      ensureMenuItemUpdateDot(btn);
+      applyUpdateBadgeToOtaItem(btn);
+    }
     if (typeof btn.addEventListener === 'function') {
       btn.addEventListener('click', (ev) => {
         if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
@@ -1279,6 +1336,10 @@ function antigravityI18nBootstrap(
       span.textContent = labelText;
     }
     item.appendChild(span);
+    if (attrName === 'data-antigravity-i18n-ota-item') {
+      ensureMenuItemUpdateDot(item);
+      applyUpdateBadgeToOtaItem(item);
+    }
     if (typeof item.addEventListener === 'function') {
       item.addEventListener('pointerenter', () => {
         setAttrIfChanged(item, 'data-highlighted', '');
@@ -1342,8 +1403,122 @@ function antigravityI18nBootstrap(
     '[data-antigravity-i18n-titlebar-toggle="true"]:not([data-drag-target])[data-lang="zh"] [data-antigravity-i18n-pill-zh="true"],[data-antigravity-i18n-titlebar-toggle="true"]:not([data-drag-target])[data-lang="en"] [data-antigravity-i18n-pill-en="true"],[data-antigravity-i18n-titlebar-toggle="true"][data-drag-target="zh"] [data-antigravity-i18n-pill-zh="true"],[data-antigravity-i18n-titlebar-toggle="true"][data-drag-target="en"] [data-antigravity-i18n-pill-en="true"],[data-antigravity-i18n-titlebar-toggle="true"]:hover:not([data-drag-target])[data-lang="zh"] [data-antigravity-i18n-pill-zh="true"],[data-antigravity-i18n-titlebar-toggle="true"]:hover:not([data-drag-target])[data-lang="en"] [data-antigravity-i18n-pill-en="true"],[data-antigravity-i18n-titlebar-toggle="true"]:hover[data-drag-target="zh"] [data-antigravity-i18n-pill-zh="true"],[data-antigravity-i18n-titlebar-toggle="true"]:hover[data-drag-target="en"] [data-antigravity-i18n-pill-en="true"]{color:var(--primary-foreground,#ffffff);font-weight:600;opacity:1;transform:scale(1.02);}',
     '@keyframes ag-i18n-jelly-zh{0%{transform:scale(1,1);}26%{transform:scale(1.20,0.84);}54%{transform:scale(0.91,1.09);}78%{transform:scale(1.04,0.97);}100%{transform:scale(1,1);}}',
     '@keyframes ag-i18n-jelly-en{0%{transform:scale(1,1);}26%{transform:scale(1.20,0.84);}54%{transform:scale(0.91,1.09);}78%{transform:scale(1.04,0.97);}100%{transform:scale(1,1);}}',
-    '@media (prefers-reduced-motion:reduce){[data-antigravity-i18n-pill-thumb="true"],[data-antigravity-i18n-pill-thumb-fill="true"],[data-antigravity-i18n-pill-zh="true"],[data-antigravity-i18n-pill-en="true"]{transition:none!important;animation:none!important;}}'
+    '@keyframes ag-i18n-badge-pop{0%{transform:scale(0.4);opacity:0;}70%{transform:scale(1.12);opacity:1;}100%{transform:scale(1);opacity:1;}}',
+    '[data-testid="app-logo-menu-trigger"][data-antigravity-i18n-update-badge="true"]{position:relative;}',
+    '[data-testid="app-logo-menu-trigger"][data-antigravity-i18n-update-badge="true"]::after{content:"";position:absolute;top:calc(50% - 11px);left:20px;width:6px;height:6px;border-radius:9999px;background:var(--primary,var(--accent,#2F71E3));box-shadow:0 0 0 1.5px var(--sidebar,var(--background,#ffffff));pointer-events:none;z-index:2;animation:ag-i18n-badge-pop 240ms cubic-bezier(0.34,1.56,0.64,1);transition:box-shadow 150ms ease,background-color 150ms ease;}',
+    '.dark [data-testid="app-logo-menu-trigger"][data-antigravity-i18n-update-badge="true"]::after{box-shadow:0 0 0 1.5px var(--sidebar,var(--background,#111114));}',
+    '[data-testid="app-logo-menu-trigger"][data-antigravity-i18n-update-badge="true"]:hover::after,[data-testid="app-logo-menu-trigger"][data-antigravity-i18n-update-badge="true"]:focus-visible::after,[data-testid="app-logo-menu-trigger"][data-antigravity-i18n-update-badge="true"][data-popup-open]::after{box-shadow:0 0 0 1.5px var(--secondary,var(--sidebar,var(--background,#ffffff)));}',
+    '.dark [data-testid="app-logo-menu-trigger"][data-antigravity-i18n-update-badge="true"]:hover::after,.dark [data-testid="app-logo-menu-trigger"][data-antigravity-i18n-update-badge="true"]:focus-visible::after,.dark [data-testid="app-logo-menu-trigger"][data-antigravity-i18n-update-badge="true"][data-popup-open]::after{box-shadow:0 0 0 1.5px var(--secondary,var(--sidebar,var(--background,#1f1f24)));}',
+    '[data-testid="title-menu-bar"] [data-testid="title-menu-bar-item"][data-antigravity-i18n-update-badge="true"]{position:relative;}',
+    '[data-testid="title-menu-bar"] [data-testid="title-menu-bar-item"][data-antigravity-i18n-update-badge="true"]::after{content:"";position:absolute;top:3px;right:1px;width:6px;height:6px;border-radius:9999px;background:var(--primary,var(--accent,#2F71E3));box-shadow:0 0 0 1.5px var(--sidebar,var(--background,#ffffff));pointer-events:none;z-index:2;animation:ag-i18n-badge-pop 240ms cubic-bezier(0.34,1.56,0.64,1);}',
+    '.dark [data-testid="title-menu-bar"] [data-testid="title-menu-bar-item"][data-antigravity-i18n-update-badge="true"]::after{box-shadow:0 0 0 1.5px var(--sidebar,var(--background,#111114));}',
+    '[data-antigravity-i18n-ota-item="true"][data-antigravity-i18n-update-badge="true"]{display:flex;align-items:center;}',
+    '[data-antigravity-i18n-ota-item="true"] [data-antigravity-i18n-update-dot="true"]{display:none;width:6px;height:6px;margin-left:auto;margin-right:3px;flex-shrink:0;border-radius:9999px;background:var(--primary,var(--accent,#2F71E3));box-shadow:0 0 0 2px color-mix(in srgb,var(--primary,var(--accent,#2F71E3)) 22%,transparent);pointer-events:none;}',
+    '[data-antigravity-i18n-ota-item="true"][data-antigravity-i18n-update-badge="true"] [data-antigravity-i18n-update-dot="true"]{display:inline-block;animation:ag-i18n-badge-pop 240ms cubic-bezier(0.34,1.56,0.64,1);}',
+    '@media (prefers-reduced-motion:reduce){[data-antigravity-i18n-pill-thumb="true"],[data-antigravity-i18n-pill-thumb-fill="true"],[data-antigravity-i18n-pill-zh="true"],[data-antigravity-i18n-pill-en="true"],[data-testid="app-logo-menu-trigger"][data-antigravity-i18n-update-badge="true"]::after,[data-testid="title-menu-bar"] [data-testid="title-menu-bar-item"][data-antigravity-i18n-update-badge="true"]::after,[data-antigravity-i18n-update-dot="true"]{transition:none!important;animation:none!important;}}'
   ].join('\n');
+
+  function canShowUpdateBadge() {
+    if (!UPDATE_BADGE_STATE || !UPDATE_BADGE_STATE.hasUpdate) return false;
+    const otaBridge = typeof window !== 'undefined' ? window.antigravityI18nOta : null;
+    return Boolean(otaBridge && typeof otaBridge.checkForUpdates === 'function');
+  }
+
+  function formatUpdateBadgeTooltip() {
+    if (!canShowUpdateBadge()) return '';
+    const eng = UPDATE_BADGE_STATE.engineUpdate;
+    const pack = UPDATE_BADGE_STATE.packUpdate;
+    if (eng) {
+      const ver = eng.engineVersion || eng.minEngineVersion;
+      if (I18N_ENABLED) {
+        return ver ? `发现新版汉化补丁 v${ver}，点击查看更新` : '发现新版汉化补丁，点击查看更新';
+      }
+      return ver ? `New i18n patch v${ver} available — click to view` : 'New i18n patch available — click to view';
+    }
+    if (pack) {
+      const pVer = pack.packVersion;
+      if (I18N_ENABLED) {
+        return pVer ? `后台已自动同步最新汉化词库 v${pVer}，点击查看详情` : '后台已自动同步最新汉化词库，点击查看详情';
+      }
+      return pVer ? `Auto-synced localization pack v${pVer} — click for details` : 'Auto-synced localization pack — click for details';
+    }
+    return I18N_ENABLED ? '有新的汉化更新，点击查看' : 'i18n update available — click to view';
+  }
+
+  function applyUpdateBadgeToOtaItem(itemEl) {
+    if (!itemEl || itemEl.nodeType !== 1) return;
+    ensureMenuItemUpdateDot(itemEl);
+    if (canShowUpdateBadge()) {
+      setAttrIfChanged(itemEl, 'data-antigravity-i18n-update-badge', 'true');
+      const tip = formatUpdateBadgeTooltip();
+      if (tip) setAttrIfChanged(itemEl, 'title', tip);
+    } else {
+      removeAttrIfPresent(itemEl, 'data-antigravity-i18n-update-badge');
+      removeAttrIfPresent(itemEl, 'title');
+    }
+  }
+
+  function syncUpdateBadgeVisuals(scopeEl) {
+    if (typeof document === 'undefined') return;
+    const active = canShowUpdateBadge();
+    if (active) {
+      ensureTitleBarToggleStyles();
+    }
+    const queryRoot = scopeEl && scopeEl.nodeType === 1
+      ? scopeEl
+      : ((document.documentElement && typeof document.documentElement.querySelectorAll === 'function')
+        ? document.documentElement
+        : (typeof document.querySelectorAll === 'function' ? document : null));
+    if (!queryRoot) return;
+
+    const logoTriggers = [];
+    if (queryRoot.matches && queryRoot.matches('[data-testid="app-logo-menu-trigger"]')) {
+      logoTriggers.push(queryRoot);
+    } else if (typeof queryRoot.querySelectorAll === 'function') {
+      const found = queryRoot.querySelectorAll('[data-testid="app-logo-menu-trigger"]');
+      for (let i = 0; i < found.length; i++) logoTriggers.push(found[i]);
+    }
+    for (let i = 0; i < logoTriggers.length; i++) {
+      const trigger = logoTriggers[i];
+      if (!trigger) continue;
+      if (active) {
+        setAttrIfChanged(trigger, 'data-antigravity-i18n-update-badge', 'true');
+      } else {
+        removeAttrIfPresent(trigger, 'data-antigravity-i18n-update-badge');
+      }
+    }
+
+    const classicBars = [];
+    if (queryRoot.matches && queryRoot.matches('[data-testid="title-menu-bar"]')) {
+      classicBars.push(queryRoot);
+    } else if (typeof queryRoot.querySelectorAll === 'function') {
+      const foundBars = queryRoot.querySelectorAll('[data-testid="title-menu-bar"]');
+      for (let i = 0; i < foundBars.length; i++) classicBars.push(foundBars[i]);
+    }
+    for (let i = 0; i < classicBars.length; i++) {
+      const bar = classicBars[i];
+      const firstItem = bar && typeof bar.querySelector === 'function'
+        ? bar.querySelector('[data-testid="title-menu-bar-item"]')
+        : null;
+      if (!firstItem) continue;
+      if (active) {
+        setAttrIfChanged(firstItem, 'data-antigravity-i18n-update-badge', 'true');
+      } else {
+        removeAttrIfPresent(firstItem, 'data-antigravity-i18n-update-badge');
+      }
+    }
+
+    const otaItems = [];
+    if (queryRoot.matches && queryRoot.matches('[data-antigravity-i18n-ota-item="true"]')) {
+      otaItems.push(queryRoot);
+    } else if (typeof queryRoot.querySelectorAll === 'function') {
+      const foundOta = queryRoot.querySelectorAll('[data-antigravity-i18n-ota-item="true"]');
+      for (let i = 0; i < foundOta.length; i++) otaItems.push(foundOta[i]);
+    }
+    for (let i = 0; i < otaItems.length; i++) {
+      applyUpdateBadgeToOtaItem(otaItems[i]);
+    }
+  }
 
   function removeAttrIfPresent(el, attr) {
     if (!el || typeof el.removeAttribute !== 'function') return;
@@ -1667,6 +1842,7 @@ function antigravityI18nBootstrap(
       bar.appendChild(wrap);
       cachedTitleBarToggle = btn;
     }
+    syncUpdateBadgeVisuals(rootEl);
   }
 
   function updateInjectedTitleBarLabels() {
@@ -1680,6 +1856,7 @@ function antigravityI18nBootstrap(
     for (let i = 0; i < otaBtns.length; i++) setBtnLabelText(otaBtns[i], otaLabel);
     const titleToggles = queryRoot.querySelectorAll('[data-antigravity-i18n-titlebar-toggle="true"]');
     for (let i = 0; i < titleToggles.length; i++) updateTitleBarToggleVisuals(titleToggles[i]);
+    syncUpdateBadgeVisuals();
   }
 
   function isUpdateMenuLabel(label) {
@@ -1735,6 +1912,7 @@ function antigravityI18nBootstrap(
       const menuPopup = itemWrapper && itemWrapper.parentElement;
       if (!menuPopup) continue;
       if (menuPopup.querySelector && menuPopup.querySelector('[data-antigravity-i18n-ota-item="true"]')) {
+        applyUpdateBadgeToOtaItem(menuPopup.querySelector('[data-antigravity-i18n-ota-item="true"]'));
         continue;
       }
 
@@ -1773,6 +1951,7 @@ function antigravityI18nBootstrap(
     for (let i = 0; i < logoMenus.length; i++) {
       const menuEl = logoMenus[i];
       if (menuEl.querySelector && menuEl.querySelector('[data-antigravity-i18n-ota-item="true"]')) {
+        applyUpdateBadgeToOtaItem(menuEl.querySelector('[data-antigravity-i18n-ota-item="true"]'));
         continue;
       }
       const menuItems = menuEl.querySelectorAll ? menuEl.querySelectorAll('[role="menuitem"]') : [];
@@ -1802,6 +1981,7 @@ function antigravityI18nBootstrap(
         break;
       }
     }
+    syncUpdateBadgeVisuals(rootEl);
   }
 
   function restoreOriginalAttrs(node) {
@@ -1886,6 +2066,17 @@ function antigravityI18nBootstrap(
   };
   window.__antigravityIsAutoMtEnabled = function () {
     return AUTO_MT_ENABLED;
+  };
+  window.__antigravityGetUpdateBadgeState = function () {
+    return { ...UPDATE_BADGE_STATE };
+  };
+  window.__antigravitySetUpdateBadgeState = function (nextState) {
+    UPDATE_BADGE_STATE = normalizeUpdateBadgeState(nextState);
+    if (typeof window !== 'undefined') {
+      window.__ANTIGRAVITY_I18N_UPDATE_BADGE__ = { ...UPDATE_BADGE_STATE };
+    }
+    syncUpdateBadgeVisuals();
+    return { ...UPDATE_BADGE_STATE };
   };
   window.__antigravitySetAutoMtEnabled = function (enabled) {
     const nextEnabled = Boolean(enabled);
@@ -2391,6 +2582,22 @@ function antigravityI18nBootstrap(
     }
     window.__antigravityTranslateAll();
     updateInjectedTitleBarLabels();
+    if (
+      typeof window !== 'undefined' &&
+      !window.__ANTIGRAVITY_I18N_UPDATE_BADGE__ &&
+      window.antigravityI18nOta &&
+      typeof window.antigravityI18nOta.getUpdateBadge === 'function'
+    ) {
+      try {
+        Promise.resolve(window.antigravityI18nOta.getUpdateBadge())
+          .then((badge) => {
+            if (badge && typeof badge === 'object') {
+              window.__antigravitySetUpdateBadgeState(badge);
+            }
+          })
+          .catch(() => {});
+      } catch (_) {}
+    }
     scheduleSettledTranslate(350);
   }
 

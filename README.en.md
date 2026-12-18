@@ -19,7 +19,7 @@
 
 <p><b>A high-coverage, lossless, reversible Simplified Chinese localization suite for the Google Antigravity desktop client — featuring No-TUN networking and Cloud OTA hot-updates.</b></p>
 
-Current version: **`v0.7.0`** (supports Antigravity client `v2.35.1`)
+Current version: **`v1.0.0`** (supports Antigravity client `v2.35.1`)
 
 [Previews](#ui-previews) · [Features](#key-features) · [Quick Start](#quick-start) · [ZH/EN Toggle](#advanced-features) · [No-TUN Launch](#2-no-tun-launch-windows) · [Architecture](#how-it-works) · [FAQ](#faq) · [Contributing](#contributing)
 
@@ -78,10 +78,10 @@ Current version: **`v0.7.0`** (supports Antigravity client `v2.35.1`)
 
 | Capability | Implementation & Highlights |
 | :--- | :--- |
-| **Full-UI Coverage & Context Disambiguation** | Includes **4740+ static entries + 450+ attribute translations**, dynamic variable templates, and split-node fragment reassembly rules. Uses DOM context to disambiguate homonyms (e.g., `New` badge as `新` vs `新建`, `None` grouping as `不分组` vs reasoning effort as `关闭思考`), skips code blocks, terminals, and user inputs, and preserves brand names (`Antigravity`, `Google Drive`, `Gemini`, `Claude`, `GPT-OSS`). |
+| **Full-UI Coverage & Context Disambiguation** | Includes **5710+ static entries + 580+ attribute translations**, dynamic variable templates, and split-node fragment reassembly rules. Uses DOM context to disambiguate homonyms (e.g., `New` badge as `新` vs `新建`, `None` grouping as `不分组` vs reasoning effort as `关闭思考`), skips code blocks, terminals, and user inputs, and preserves brand names (`Antigravity`, `Google Drive`, `Gemini`, `Claude`, `GPT-OSS`). |
 | **Zero-Node Portable & Cross-Platform** | Releases ship a self-contained `-portable.zip` with bundled production dependencies that reuses Antigravity's built-in Electron runtime (`ELECTRON_RUN_AS_NODE=1`) — no Node.js required. Supports **Windows 10 / 11** and **macOS** (with automatic deep local `codesign` re-signing after patching). |
 | **Instant Title-Bar ZH / EN Toggle** | A persistent **`[ 中 \| EN ]`** pill button in the title bar (auto-synced to dark/light themes, clickable or draggable with spring animation, and also accessible via Help menu & system tray) uses a `WeakMap` to track original strings alongside main-process `_i18nT` dynamic bilingual state, switching instantly without restart and **persisting your preference** across restarts. |
-| **Cloud OTA & Dynamic Notice Auto-MT** | Fetches read-only JSON dictionaries and declarative templates from the `ota-dist` branch on startup (SHA-256 verified, zero remote JS execution, zero telemetry) and applies updates **without restarting**; includes allowlisted dynamic notice auto-MT fallback (keyless `google-gtx` by default, optional OpenAI/Ollama, toggleable via Help → Auto-Translate Announcements) and supports disabling via `ANTIGRAVITY_I18N_NO_OTA=1`. |
+| **Cloud OTA, Update Reminder Badge & Dynamic Notice Auto-MT** | Fetches read-only JSON dictionaries and declarative templates from the `ota-dist` branch on startup (SHA-256 verified, zero remote JS execution, zero telemetry) and applies updates **without restarting**; shows a theme-synced accent dot on the top-left Antigravity logo icon and at the right end of "Check i18n Updates" whenever a newer patch release is detected or a background dictionary pack has just auto-synced (with Download / Skip This Version / Later controls); includes allowlisted dynamic notice auto-MT fallback (keyless `google-gtx` by default, optional OpenAI/Ollama, toggleable via Help → Auto-Translate Announcements) and supports disabling via `ANTIGRAVITY_I18N_NO_OTA=1`. |
 | **No-TUN Networking & Auto Self-Healing** | **No global TUN virtual adapter needed** (no admin rights required; avoids conflicts with corporate VPNs, WSL/Docker, or games). The companion launcher reads the **Windows system proxy** or probes common local proxy ports (`7897` / `10808` / `7890`) and injects proxy settings into both Electron and the Go backend; falls back cleanly to direct/TUN when no local proxy is found, and auto-repatches after official client updates. |
 | **Lossless Backup & One-Click Restore** | Automatically backs up the original core bundle as `app.asar.bak` before first injection, with **one-click restore to official English** and automated Node VM sandbox verification. |
 

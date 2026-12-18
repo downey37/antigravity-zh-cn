@@ -712,6 +712,116 @@ function runDomLifecycleVerification(i18nCode) {
   const enLogoOta = logoMenuEn.querySelectorAll('[data-antigravity-i18n-ota-item="true"]');
   assert.strictEqual(enLogoOta.length, 1, 'v2.37.0 English startup must inject Check i18n Updates into app-logo-menu');
   assert.strictEqual(enLogoOta[0].textContent, 'Check i18n Updates');
+
+  // 15. Update reminder badge dots on top-left Antigravity logo trigger + right end of 检查汉化更新 (theme accent var(--primary), live sync, EN/ZH tooltip, remote isolation)
+  const logoBadgeCss = rZh.hEl.querySelector('[data-antigravity-i18n-titlebar-style="true"]').textContent;
+  assert(
+    logoBadgeCss.includes('[data-testid="app-logo-menu-trigger"][data-antigravity-i18n-update-badge="true"]::after') &&
+    logoBadgeCss.includes('[data-antigravity-i18n-ota-item="true"][data-antigravity-i18n-update-badge="true"] [data-antigravity-i18n-update-dot="true"]') &&
+    logoBadgeCss.includes('background:var(--primary,var(--accent,#2F71E3))') &&
+    logoBadgeCss.includes('margin-left:auto'),
+    'Update reminder CSS must render accent-colored dots on both app-logo-menu-trigger and right end of 检查汉化更新 using var(--primary)'
+  );
+  assert.strictEqual(logoTrigger.getAttribute('data-antigravity-i18n-update-badge'), null);
+  assert.strictEqual(otaMenuItem.getAttribute('data-antigravity-i18n-update-badge'), null);
+  const otaDot = otaMenuItem.querySelector('[data-antigravity-i18n-update-dot="true"]');
+  assert(otaDot, '检查汉化更新 item must include update dot span');
+  assert.strictEqual(otaMenuItem.textContent, '检查汉化更新', 'Update dot span must not alter menu item textContent');
+
+  // Live broadcast: background silent pack sync lights both dots with Chinese tooltip
+  rZh.sb.window.__antigravitySetUpdateBadgeState({
+    hasUpdate: true,
+    kind: 'pack',
+    engineUpdate: null,
+    packUpdate: { packVersion: '2026.12.18.120000', dictCount: 5713, attrCount: 585, notes: 'test' }
+  });
+  assert.strictEqual(logoTrigger.getAttribute('data-antigravity-i18n-update-badge'), 'true');
+  assert.strictEqual(otaMenuItem.getAttribute('data-antigravity-i18n-update-badge'), 'true');
+  assert(otaMenuItem.getAttribute('title').includes('2026.12.18.120000'));
+
+  // Live broadcast: newer engine version updates tooltip & survives ZH <-> EN toggle
+  rZh.sb.window.__antigravitySetUpdateBadgeState({
+    hasUpdate: true,
+    kind: 'engine',
+    engineUpdate: { engineVersion: '1.1.0', minEngineVersion: '0.3.0', required: false, releaseUrl: 'https://example.com', notes: '' },
+    packUpdate: null
+  });
+  assert.strictEqual(logoTrigger.getAttribute('data-antigravity-i18n-update-badge'), 'true');
+  assert.strictEqual(otaMenuItem.getAttribute('data-antigravity-i18n-update-badge'), 'true');
+  assert(otaMenuItem.getAttribute('title').includes('1.1.0'));
+
+  redesignToggles[0]._listeners.click[0]({ stopPropagation() {} });
+  assert.strictEqual(rZh.sb.window.__antigravityIsI18nEnabled(), false);
+  assert.strictEqual(logoTrigger.getAttribute('data-antigravity-i18n-update-badge'), 'true', 'Switching to English must keep update badge lit');
+  assert.strictEqual(otaMenuItem.getAttribute('data-antigravity-i18n-update-badge'), 'true');
+  assert(otaMenuItem.getAttribute('title').includes('New i18n patch v1.1.0'), 'English mode must show English badge tooltip');
+
+  // Clearing update badge removes attributes & tooltip immediately from both trigger and menu item
+  rZh.sb.window.__antigravitySetUpdateBadgeState({ hasUpdate: false, kind: '', engineUpdate: null, packUpdate: null });
+  assert.strictEqual(logoTrigger.getAttribute('data-antigravity-i18n-update-badge'), null);
+  assert.strictEqual(otaMenuItem.getAttribute('data-antigravity-i18n-update-badge'), null);
+  assert.strictEqual(otaMenuItem.getAttribute('title'), null);
+
+  // Classic title-menu-bar first item & popup also sync update badge cleanly
+  const classicFirstItem = new DomElement('BUTTON');
+  classicFirstItem.setAttribute('data-testid', 'title-menu-bar-item');
+  classicFirstItem.appendChild(makeText('Antigravity'));
+  titleBar.insertBefore(classicFirstItem, titleBar.firstChild);
+  sandbox.window.__antigravitySetUpdateBadgeState({
+    hasUpdate: true,
+    kind: 'engine',
+    engineUpdate: { engineVersion: '1.1.0', minEngineVersion: '0.3.0', required: false, releaseUrl: '', notes: '' },
+    packUpdate: null
+  });
+  assert.strictEqual(classicFirstItem.getAttribute('data-antigravity-i18n-update-badge'), 'true');
+  assert.strictEqual(injectedBtns[0].getAttribute('data-antigravity-i18n-update-badge'), 'true');
+  sandbox.window.__antigravitySetUpdateBadgeState({ hasUpdate: false, kind: '', engineUpdate: null, packUpdate: null });
+  assert.strictEqual(classicFirstItem.getAttribute('data-antigravity-i18n-update-badge'), null);
+  assert.strictEqual(injectedBtns[0].getAttribute('data-antigravity-i18n-update-badge'), null);
+
+  // Remote window without checkForUpdates must never show an unactionable update badge
+  const { DomNode: DNR, DomElement: DER, makeText: MTR } = createMockDomEnv();
+  const hRemote = new DER('HTML');
+  hRemote.isConnected = true;
+  const bRemote = new DER('BODY');
+  hRemote.appendChild(bRemote);
+  const rRemote = new DER('DIV');
+  rRemote.id = 'root';
+  bRemote.appendChild(rRemote);
+  const sbRemote = {
+    console, setTimeout, clearTimeout,
+    Node: DNR,
+    Element: DER,
+    NodeFilter: { SHOW_TEXT: 4, SHOW_ELEMENT: 1 },
+    MutationObserver: class { observe() {} },
+    requestAnimationFrame: (cb) => { cb(); return 1; },
+    window: {
+      __ANTIGRAVITY_I18N_UPDATE_BADGE__: { hasUpdate: true, kind: 'engine', engineUpdate: { engineVersion: '1.1.0' }, packUpdate: null },
+      location: { protocol: 'app:' },
+      history: {},
+      addEventListener() {},
+      antigravityI18nOta: {
+        toggleLanguage: () => Promise.resolve({ enabled: true })
+      }
+    },
+    location: { protocol: 'app:' },
+    document: {
+      readyState: 'complete',
+      title: 'Antigravity',
+      documentElement: hRemote,
+      body: bRemote,
+      createElement: (tag) => new DER(String(tag).toUpperCase()),
+      createTextNode: (val) => MTR(val),
+      querySelectorAll: (sel) => hRemote.querySelectorAll(sel),
+      addEventListener: () => {}
+    }
+  };
+  sbRemote.window.document = sbRemote.document;
+  vm.runInNewContext(i18nCode, sbRemote);
+  const remoteTrigger = new DER('BUTTON');
+  remoteTrigger.setAttribute('data-testid', 'app-logo-menu-trigger');
+  rRemote.appendChild(remoteTrigger);
+  assert.strictEqual(remoteTrigger.getAttribute('data-antigravity-i18n-update-badge'), null, 'Remote window without checkForUpdates must not display update badge');
 }
 
 function runMutationConvergenceVerification(i18nCode) {
@@ -1230,6 +1340,19 @@ function runMutationConvergenceVerification(i18nCode) {
   assert.strictEqual(liveLogoVerText.nodeValue, '版本 2.37.0');
   assert.strictEqual(liveLogoUpdText.nodeValue, '检查更新');
   assert.strictEqual(liveLogoMenu.querySelectorAll('[data-antigravity-i18n-ota-item="true"]').length, 1);
+
+  // Update badge toggling under live MutationObserver must converge within <= 2 ticks with zero loop
+  sandbox.window.__antigravitySetUpdateBadgeState({
+    hasUpdate: true,
+    kind: 'pack',
+    engineUpdate: null,
+    packUpdate: { packVersion: '2026.12.18.120000', dictCount: 5713, attrCount: 585, notes: '' }
+  });
+  assert(flushMutations() <= 2, 'Lighting update badge must converge cleanly under live MutationObserver');
+  assert.strictEqual(liveLogoMenu.querySelector('[data-antigravity-i18n-ota-item="true"]').getAttribute('data-antigravity-i18n-update-badge'), 'true');
+  sandbox.window.__antigravitySetUpdateBadgeState({ hasUpdate: false, kind: '', engineUpdate: null, packUpdate: null });
+  assert(flushMutations() <= 2, 'Clearing update badge must converge cleanly under live MutationObserver');
+  assert.strictEqual(liveLogoMenu.querySelector('[data-antigravity-i18n-ota-item="true"]').getAttribute('data-antigravity-i18n-update-badge'), null);
 
   // 9. Live MO + OTA hot-reload + [中 | EN] toggle preserves split nodes & converges
   const otaSettingsSpan = new DomElement('SPAN');

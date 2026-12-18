@@ -469,7 +469,11 @@ function createOtaController(options = {}) {
     lastSource: '',
     notifiedEngineVersion: '',
     i18nEnabled: true,
-    autoMtEnabled: true
+    autoMtEnabled: true,
+    badgeSchemaVersion: 0,
+    dismissedEngineVersion: '',
+    availableEngineUpdate: null,
+    unreadPackUpdate: null
   };
   let activePack = null;
   let activeApplyScript = null;
@@ -489,18 +493,128 @@ function createOtaController(options = {}) {
   const trackedWebContents = new Set();
   const languageChangeListeners = new Set();
   const autoMtChangeListeners = new Set();
+  const updateBadgeChangeListeners = new Set();
+  let lastBroadcastBadgeJson = '';
+
+  function normalizeAvailableEngineUpdate(raw) {
+    if (!isPlainObject(raw)) return null;
+    const engineVersion = typeof raw.engineVersion === 'string' ? raw.engineVersion.trim() : '';
+    const minEngineVersion = typeof raw.minEngineVersion === 'string' ? raw.minEngineVersion.trim() : '';
+    const schemaVersion = typeof raw.schemaVersion === 'number' && Number.isFinite(raw.schemaVersion)
+      ? raw.schemaVersion
+      : SUPPORTED_SCHEMA_VERSION;
+    const required = Boolean(raw.required);
+    const releaseUrl = typeof raw.releaseUrl === 'string' ? raw.releaseUrl.trim() : '';
+    const notes = typeof raw.notes === 'string' ? raw.notes.trim() : '';
+    if (!engineVersion && !minEngineVersion && schemaVersion <= SUPPORTED_SCHEMA_VERSION) {
+      return null;
+    }
+    return {
+      engineVersion,
+      minEngineVersion,
+      schemaVersion,
+      required,
+      releaseUrl,
+      notes
+    };
+  }
+
+  function normalizeUnreadPackUpdate(raw) {
+    if (!isPlainObject(raw)) return null;
+    const packVersion = typeof raw.packVersion === 'string' ? raw.packVersion.trim() : '';
+    if (!packVersion) return null;
+    return {
+      packVersion,
+      builtAt: typeof raw.builtAt === 'string' ? raw.builtAt.trim() : '',
+      dictCount: typeof raw.dictCount === 'number' && Number.isFinite(raw.dictCount) ? raw.dictCount : 0,
+      attrCount: typeof raw.attrCount === 'number' && Number.isFinite(raw.attrCount) ? raw.attrCount : 0,
+      notes: typeof raw.notes === 'string' ? raw.notes.trim() : ''
+    };
+  }
+
+  function getEngineUpdateTargetVersion(info) {
+    if (!info || typeof info !== 'object') return '';
+    const v = String(info.engineVersion || info.minEngineVersion || '').trim();
+    if (v) return v;
+    if (typeof info.schemaVersion === 'number' && info.schemaVersion > SUPPORTED_SCHEMA_VERSION) {
+      return `schema-${info.schemaVersion}`;
+    }
+    return '';
+  }
+
+  function isEngineUpdateStillActive(info) {
+    if (!info) return false;
+    if (typeof info.schemaVersion === 'number' && info.schemaVersion > SUPPORTED_SCHEMA_VERSION) {
+      return true;
+    }
+    if (info.minEngineVersion && compareSemver(builtinMeta.engineVersion, info.minEngineVersion) < 0) {
+      return true;
+    }
+    if (info.engineVersion && compareSemver(info.engineVersion, builtinMeta.engineVersion) > 0) {
+      return true;
+    }
+    return false;
+  }
+
+  function isEngineUpdateDismissed(info) {
+    const targetVer = getEngineUpdateTargetVersion(info);
+    const dismissed = String(state.dismissedEngineVersion || '').trim();
+    if (!targetVer || !dismissed) return false;
+    if (dismissed === targetVer) return true;
+    const targetHasSemver = /^v?\d+\.\d+\.\d+/.test(targetVer);
+    const dismissedHasSemver = /^v?\d+\.\d+\.\d+/.test(dismissed);
+    if (targetHasSemver && dismissedHasSemver) {
+      return compareSemver(targetVer, dismissed) <= 0;
+    }
+    return false;
+  }
+
+  function cleanupStaleUpdateState() {
+    let changed = false;
+    const normEngine = normalizeAvailableEngineUpdate(state.availableEngineUpdate);
+    if (normEngine) {
+      if (!isEngineUpdateStillActive(normEngine)) {
+        state.availableEngineUpdate = null;
+        changed = true;
+      } else {
+        state.availableEngineUpdate = normEngine;
+      }
+    } else if (state.availableEngineUpdate !== null) {
+      state.availableEngineUpdate = null;
+      changed = true;
+    }
+
+    const normPack = normalizeUnreadPackUpdate(state.unreadPackUpdate);
+    if (normPack) {
+      if (!isNewerPack(normPack, builtinMeta)) {
+        state.unreadPackUpdate = null;
+        changed = true;
+      } else {
+        state.unreadPackUpdate = normPack;
+      }
+    } else if (state.unreadPackUpdate !== null) {
+      state.unreadPackUpdate = null;
+      changed = true;
+    }
+    return changed;
+  }
 
   function loadStateSync() {
     if (stateLoaded) return;
     stateLoaded = true;
+    let existed = false;
     try {
       if (fs.existsSync(stateCachePath)) {
+        existed = true;
         const parsed = JSON.parse(fs.readFileSync(stateCachePath, 'utf8'));
         if (isPlainObject(parsed)) {
           state = { ...state, ...parsed };
         }
       }
     } catch (_) {}
+    if (cleanupStaleUpdateState() && existed) {
+      saveStateSync();
+    }
   }
 
   function saveStateSync() {
@@ -517,6 +631,7 @@ function createOtaController(options = {}) {
   let autoMtEnabled = autoMtEnvOverride !== null
     ? autoMtEnvOverride
     : (typeof state.autoMtEnabled === 'boolean' ? state.autoMtEnabled : true);
+  lastBroadcastBadgeJson = JSON.stringify(getUpdateBadgeState());
 
   function setActivePack(pack) {
     activePack = pack;
@@ -703,10 +818,103 @@ function createOtaController(options = {}) {
     return i18nEnabled ? zh : en;
   }
 
+  function getUpdateBadgeState() {
+    loadStateSync();
+    cleanupStaleUpdateState();
+    if (isOtaDisabled()) {
+      return {
+        hasUpdate: false,
+        kind: '',
+        engineUpdate: null,
+        packUpdate: null
+      };
+    }
+    const engineCandidate = state.availableEngineUpdate;
+    const activeEngine = engineCandidate && isEngineUpdateStillActive(engineCandidate) && !isEngineUpdateDismissed(engineCandidate)
+      ? {
+          engineVersion: engineCandidate.engineVersion,
+          minEngineVersion: engineCandidate.minEngineVersion,
+          required: Boolean(engineCandidate.required),
+          releaseUrl: engineCandidate.releaseUrl,
+          notes: engineCandidate.notes
+        }
+      : null;
+    const activePackUpdate = state.unreadPackUpdate
+      ? {
+          packVersion: state.unreadPackUpdate.packVersion,
+          builtAt: state.unreadPackUpdate.builtAt,
+          dictCount: state.unreadPackUpdate.dictCount,
+          attrCount: state.unreadPackUpdate.attrCount,
+          notes: state.unreadPackUpdate.notes
+        }
+      : null;
+    const kind = activeEngine
+      ? (activeEngine.required ? 'engine_required' : 'engine')
+      : (activePackUpdate ? 'pack' : '');
+    return {
+      hasUpdate: Boolean(activeEngine || activePackUpdate),
+      kind,
+      engineUpdate: activeEngine,
+      packUpdate: activePackUpdate
+    };
+  }
+
+  function broadcastUpdateBadgeState(force = false) {
+    const badgeState = getUpdateBadgeState();
+    const serialized = JSON.stringify(badgeState);
+    if (!force && serialized === lastBroadcastBadgeJson) {
+      return badgeState;
+    }
+    lastBroadcastBadgeJson = serialized;
+    const scriptStr = `if (window.__antigravitySetUpdateBadgeState) { window.__antigravitySetUpdateBadgeState(${serialized}); }`;
+    for (const wc of trackedWebContents) {
+      if (typeof wc.isDestroyed === 'function' && wc.isDestroyed()) {
+        trackedWebContents.delete(wc);
+        continue;
+      }
+      try {
+        if (typeof wc.executeJavaScript === 'function') {
+          Promise.resolve(wc.executeJavaScript(scriptStr)).catch(() => {});
+        }
+      } catch (_) {}
+    }
+    for (const listener of updateBadgeChangeListeners) {
+      try {
+        listener(badgeState);
+      } catch (_) {}
+    }
+    return badgeState;
+  }
+
+  function onUpdateBadgeChange(fn) {
+    if (typeof fn !== 'function') return () => {};
+    updateBadgeChangeListeners.add(fn);
+    return () => updateBadgeChangeListeners.delete(fn);
+  }
+
+  function dismissEngineUpdate(version) {
+    const targetVer = String(version || getEngineUpdateTargetVersion(state.availableEngineUpdate) || '').trim();
+    if (!targetVer) return getUpdateBadgeState();
+    if (state.dismissedEngineVersion !== targetVer) {
+      state.dismissedEngineVersion = targetVer;
+      saveStateSync();
+    }
+    return broadcastUpdateBadgeState();
+  }
+
+  function clearUnreadPackUpdate() {
+    if (!state.unreadPackUpdate) return getUpdateBadgeState();
+    state.unreadPackUpdate = null;
+    saveStateSync();
+    return broadcastUpdateBadgeState();
+  }
+
   function getInitialStateScript() {
+    const badgeState = getUpdateBadgeState();
     return (
       `window.__ANTIGRAVITY_I18N_INITIAL_ENABLED__ = ${i18nEnabled ? 'true' : 'false'};\n` +
-      `window.__ANTIGRAVITY_I18N_AUTO_MT_ENABLED__ = ${autoMtEnabled ? 'true' : 'false'};`
+      `window.__ANTIGRAVITY_I18N_AUTO_MT_ENABLED__ = ${autoMtEnabled ? 'true' : 'false'};\n` +
+      `window.__ANTIGRAVITY_I18N_UPDATE_BADGE__ = ${JSON.stringify(badgeState)};`
     );
   }
 
@@ -1035,6 +1243,95 @@ function createOtaController(options = {}) {
     } catch (_) {}
   }
 
+  function openReleaseUrlSafely(urlStr) {
+    const raw = String(urlStr || '').trim();
+    if (!raw || !/^https?:\/\//i.test(raw)) return Promise.resolve();
+    if (electronMod && electronMod.shell && typeof electronMod.shell.openExternal === 'function') {
+      return Promise.resolve(electronMod.shell.openExternal(raw)).catch(() => {});
+    }
+    return Promise.resolve();
+  }
+
+  function buildEngineUpdateFromManifest(manifest, required) {
+    return normalizeAvailableEngineUpdate({
+      engineVersion: manifest && typeof manifest.engineVersion === 'string' ? manifest.engineVersion : '',
+      minEngineVersion: manifest && typeof manifest.minEngineVersion === 'string' ? manifest.minEngineVersion : '',
+      schemaVersion: manifest && typeof manifest.schemaVersion === 'number' ? manifest.schemaVersion : SUPPORTED_SCHEMA_VERSION,
+      required: Boolean(required),
+      releaseUrl: manifest && typeof manifest.releaseUrl === 'string' ? manifest.releaseUrl : '',
+      notes: manifest && typeof manifest.notes === 'string' ? manifest.notes : ''
+    });
+  }
+
+  async function showEngineUpdateBox(showBox, dlgTitle, info, opts = {}) {
+    const targetVer = getEngineUpdateTargetVersion(info);
+    const displayVer = info.engineVersion || info.minEngineVersion || targetVer;
+    const minVer = info.minEngineVersion || displayVer;
+    const isRequired = Boolean(info.required);
+    const alreadyDismissed = isEngineUpdateDismissed(info);
+    const syncedPack = opts.syncedPack || null;
+    const offlineCached = Boolean(opts.offlineCached);
+
+    const notesLine = info.notes
+      ? t(`\n更新说明：${info.notes}`, `\nRelease notes: ${info.notes}`)
+      : '';
+    const syncedLine = syncedPack
+      ? t(
+          `\n\n此外，词库已同步至 v${syncedPack.packVersion}（主词条 ${syncedPack.dictCount} 条，属性词条 ${syncedPack.attrCount} 条）并实时生效。`,
+          `\n\nIn addition, the dictionary pack has been synced to v${syncedPack.packVersion} (${syncedPack.dictCount} dict entries, ${syncedPack.attrCount} attr entries) and applied live.`
+        )
+      : '';
+    const offlineLine = offlineCached
+      ? t(
+          '\n\n（本次联网复查失败，以上为上次检测到的更新信息。）',
+          '\n\n(Unable to reach the server just now; showing the previously detected update.)'
+        )
+      : '';
+
+    const message = isRequired
+      ? t(
+          `发现新版汉化引擎 (v${displayVer})`,
+          `New i18n Engine Available (v${displayVer})`
+        )
+      : syncedPack
+        ? t(
+            `已同步最新汉化词库，同时发现新版汉化补丁 (v${displayVer})`,
+            `Dictionary Updated & New i18n Patch Available (v${displayVer})`
+          )
+        : t(
+            `发现新版汉化补丁 (v${displayVer})`,
+            `New i18n Patch Available (v${displayVer})`
+          );
+
+    const baseDetail = isRequired
+      ? t(
+          `最新云端词库需要汉化引擎 v${minVer} 及以上（当前本地版本为 v${builtinMeta.engineVersion}）。\n请下载最新汉化补丁并重新执行一键更新，在此之前本地现有汉化不受影响。`,
+          `The latest Cloud OTA pack requires i18n engine v${minVer}+ (current: v${builtinMeta.engineVersion}).\nPlease download and apply the latest patch; your current localization remains active in the meantime.`
+        )
+      : t(
+          `当前汉化补丁版本：v${builtinMeta.engineVersion}\n最新汉化补丁版本：v${displayVer}\n请下载最新汉化补丁并重新执行一键更新以获取完整功能与修复。`,
+          `Current i18n patch: v${builtinMeta.engineVersion}\nLatest i18n patch: v${displayVer}\nPlease download and apply the latest patch for new features and fixes.`
+        );
+
+    const buttons = alreadyDismissed
+      ? [t('前往下载更新', 'Download Update'), t('关闭', 'Close')]
+      : [t('前往下载更新', 'Download Update'), t('忽略此版本', 'Skip This Version'), t('稍后再说', 'Later')];
+    const resp = await showBox({
+      type: 'info',
+      title: dlgTitle,
+      message,
+      detail: `${baseDetail}${notesLine}${syncedLine}${offlineLine}`,
+      buttons,
+      defaultId: 0,
+      cancelId: buttons.length - 1
+    });
+    if (resp && resp.response === 0) {
+      await openReleaseUrlSafely(info.releaseUrl);
+    } else if (!alreadyDismissed && resp && resp.response === 1 && targetVer) {
+      dismissEngineUpdate(targetVer);
+    }
+  }
+
   async function showManualDialog(result) {
     const dlgTitle = t('检查汉化更新', 'Check i18n Updates');
     const okBtn = t('确定', 'OK');
@@ -1063,6 +1360,16 @@ function createOtaController(options = {}) {
         return;
       }
       if (result.status === 'updated') {
+        if (result.engineUpdate) {
+          await showEngineUpdateBox(showBox, dlgTitle, result.engineUpdate, {
+            syncedPack: {
+              packVersion: result.packVersion,
+              dictCount: result.dictCount,
+              attrCount: result.attrCount
+            }
+          });
+          return;
+        }
         const notesLine = result.manifest && result.manifest.notes
           ? t(`\n更新说明：${result.manifest.notes}`, `\nRelease notes: ${result.manifest.notes}`)
           : '';
@@ -1078,6 +1385,36 @@ function createOtaController(options = {}) {
         });
         return;
       }
+      if (result.status === 'pack_auto_synced') {
+        const synced = result.autoSyncedPack || {};
+        const notesLine = synced.notes
+          ? t(`\n更新说明：${synced.notes}`, `\nRelease notes: ${synced.notes}`)
+          : '';
+        const offlineLine = result.offlineCached
+          ? t('\n\n（本次联网复查失败，以上为近期后台同步记录。）', '\n\n(Unable to reach the server just now; showing the latest background sync.)')
+          : '';
+        await showBox({
+          type: 'info',
+          title: dlgTitle,
+          message: t('后台已自动同步最新汉化词库', 'Latest Localization Pack Auto-Synced'),
+          detail: t(
+            `已于后台自动热更新至：v${synced.packVersion || result.packVersion}（主词条 ${synced.dictCount || 0} 条，属性词条 ${synced.attrCount || 0} 条）\n当前窗口界面已实时生效，无需重启。\n引擎版本：v${builtinMeta.engineVersion}${notesLine}${offlineLine}`,
+            `Auto-updated in the background to v${synced.packVersion || result.packVersion} (${synced.dictCount || 0} dict entries, ${synced.attrCount || 0} attr entries).\nAlready active in this window without restarting.\nEngine version: v${builtinMeta.engineVersion}${notesLine}${offlineLine}`
+          ),
+          buttons: [okBtn]
+        });
+        return;
+      }
+      if (result.status === 'engine_upgrade_required' || result.status === 'engine_update_available') {
+        const info = result.engineUpdate || buildEngineUpdateFromManifest(result.manifest, result.status === 'engine_upgrade_required');
+        if (info) {
+          await showEngineUpdateBox(showBox, dlgTitle, info, {
+            syncedPack: result.autoSyncedPack || null,
+            offlineCached: Boolean(result.offlineCached)
+          });
+          return;
+        }
+      }
       if (result.status === 'up_to_date') {
         await showBox({
           type: 'info',
@@ -1089,28 +1426,6 @@ function createOtaController(options = {}) {
           ),
           buttons: [okBtn]
         });
-        return;
-      }
-      if (result.status === 'engine_upgrade_required') {
-        const target = result.manifest.minEngineVersion || result.manifest.engineVersion;
-        const resp = await showBox({
-          type: 'info',
-          title: dlgTitle,
-          message: t(
-            `发现新版汉化引擎 (v${result.manifest.engineVersion || target})`,
-            `New i18n Engine Available (v${result.manifest.engineVersion || target})`
-          ),
-          detail: t(
-            `最新云端词库需要汉化引擎 v${target} 及以上（当前本地版本为 v${builtinMeta.engineVersion}）。\n请下载最新汉化补丁并重新执行一键更新，在此之前本地现有汉化不受影响。`,
-            `The latest Cloud OTA pack requires i18n engine v${target}+ (current: v${builtinMeta.engineVersion}).\nPlease download and apply the latest patch; your current localization remains active in the meantime.`
-          ),
-          buttons: [t('前往下载更新', 'Download Update'), t('稍后再说', 'Later')],
-          defaultId: 0,
-          cancelId: 1
-        });
-        if (resp && resp.response === 0 && result.manifest.releaseUrl && electronMod.shell && electronMod.shell.openExternal) {
-          await electronMod.shell.openExternal(result.manifest.releaseUrl);
-        }
         return;
       }
       await showBox({
@@ -1145,7 +1460,7 @@ function createOtaController(options = {}) {
       const cacheBust = manual ? `?t=${Date.now()}` : '';
       const manifestUrl = `${baseUrl}/manifest.json${cacheBust}`;
       const headers = {};
-      if (!manual && state.etag && state.lastSource === baseUrl) {
+      if (!manual && state.etag && state.lastSource === baseUrl && state.badgeSchemaVersion >= 1) {
         headers['If-None-Match'] = state.etag;
       }
 
@@ -1153,8 +1468,34 @@ function createOtaController(options = {}) {
         const mRes = await fetchText(manifestUrl, headers);
         if (mRes.status === 304) {
           state.lastCheckedAt = new Date().toISOString();
+          const consumedPack = manual && state.unreadPackUpdate ? { ...state.unreadPackUpdate } : null;
+          if (consumedPack) {
+            state.unreadPackUpdate = null;
+          }
           saveStateSync();
-          const res = { status: 'up_to_date', source: baseUrl, packVersion: getActiveVersion() };
+          broadcastUpdateBadgeState();
+          const cachedEngine = state.availableEngineUpdate && isEngineUpdateStillActive(state.availableEngineUpdate)
+            ? { ...state.availableEngineUpdate }
+            : null;
+          let res;
+          if (cachedEngine) {
+            res = {
+              status: cachedEngine.required ? 'engine_upgrade_required' : 'engine_update_available',
+              source: baseUrl,
+              packVersion: getActiveVersion(),
+              engineUpdate: cachedEngine,
+              ...(consumedPack ? { autoSyncedPack: consumedPack } : {})
+            };
+          } else if (consumedPack) {
+            res = {
+              status: 'pack_auto_synced',
+              source: baseUrl,
+              packVersion: getActiveVersion(),
+              autoSyncedPack: consumedPack
+            };
+          } else {
+            res = { status: 'up_to_date', source: baseUrl, packVersion: getActiveVersion() };
+          }
           if (manual) await showManualDialog(res);
           return res;
         }
@@ -1167,12 +1508,33 @@ function createOtaController(options = {}) {
           throw new Error('Malformed manifest.json');
         }
 
+        state.badgeSchemaVersion = 1;
         const schemaMismatch = typeof manifest.schemaVersion === 'number' && manifest.schemaVersion > SUPPORTED_SCHEMA_VERSION;
         const engineTooOld = Boolean(manifest.minEngineVersion && compareSemver(builtinMeta.engineVersion, manifest.minEngineVersion) < 0);
+        const remoteEngineVer = typeof manifest.engineVersion === 'string' ? manifest.engineVersion.trim() : '';
+        const hasOptionalEngineUpdate = Boolean(
+          !schemaMismatch &&
+          !engineTooOld &&
+          remoteEngineVer &&
+          compareSemver(remoteEngineVer, builtinMeta.engineVersion) > 0
+        );
+
         if (schemaMismatch || engineTooOld) {
+          const engineUpdate = buildEngineUpdateFromManifest(manifest, true);
+          state.availableEngineUpdate = engineUpdate;
+          const consumedPack = manual && state.unreadPackUpdate ? { ...state.unreadPackUpdate } : null;
+          if (consumedPack) state.unreadPackUpdate = null;
           state.lastCheckedAt = new Date().toISOString();
           saveStateSync();
-          const res = { status: 'engine_upgrade_required', source: baseUrl, manifest, packVersion: getActiveVersion() };
+          broadcastUpdateBadgeState();
+          const res = {
+            status: 'engine_upgrade_required',
+            source: baseUrl,
+            manifest,
+            engineUpdate,
+            packVersion: getActiveVersion(),
+            ...(consumedPack ? { autoSyncedPack: consumedPack } : {})
+          };
           if (manual) {
             await showManualDialog(res);
           } else {
@@ -1181,12 +1543,42 @@ function createOtaController(options = {}) {
           return res;
         }
 
+        const optionalEngineUpdate = hasOptionalEngineUpdate
+          ? buildEngineUpdateFromManifest(manifest, false)
+          : null;
+
         if (!isNewerPack(manifest, currentMeta)) {
+          state.availableEngineUpdate = optionalEngineUpdate;
           if (mRes.etag) state.etag = mRes.etag;
           state.lastSource = baseUrl;
           state.lastCheckedAt = new Date().toISOString();
+          const consumedPack = manual && state.unreadPackUpdate ? { ...state.unreadPackUpdate } : null;
+          if (consumedPack) {
+            state.unreadPackUpdate = null;
+          }
           saveStateSync();
-          const res = { status: 'up_to_date', source: baseUrl, packVersion: getActiveVersion(), manifest };
+          broadcastUpdateBadgeState();
+          let res;
+          if (optionalEngineUpdate) {
+            res = {
+              status: 'engine_update_available',
+              source: baseUrl,
+              packVersion: getActiveVersion(),
+              manifest,
+              engineUpdate: optionalEngineUpdate,
+              ...(consumedPack ? { autoSyncedPack: consumedPack } : {})
+            };
+          } else if (consumedPack) {
+            res = {
+              status: 'pack_auto_synced',
+              source: baseUrl,
+              packVersion: getActiveVersion(),
+              manifest,
+              autoSyncedPack: consumedPack
+            };
+          } else {
+            res = { status: 'up_to_date', source: baseUrl, packVersion: getActiveVersion(), manifest };
+          }
           if (manual) await showManualDialog(res);
           return res;
         }
@@ -1219,14 +1611,27 @@ function createOtaController(options = {}) {
 
         atomicWriteFileSync(packCachePath, pRes.text);
         setActivePack(parsedPack);
+        state.availableEngineUpdate = optionalEngineUpdate;
         state.etag = mRes.etag || '';
         state.packVersion = parsedPack.packVersion;
         state.builtAt = parsedPack.builtAt || manifest.builtAt || '';
         state.lastSource = baseUrl;
         state.lastCheckedAt = new Date().toISOString();
+        if (manual) {
+          state.unreadPackUpdate = null;
+        } else {
+          state.unreadPackUpdate = {
+            packVersion: parsedPack.packVersion,
+            builtAt: state.builtAt,
+            dictCount: valid.dictCount,
+            attrCount: valid.attrCount,
+            notes: typeof manifest.notes === 'string' ? manifest.notes.trim() : ''
+          };
+        }
         saveStateSync();
 
         broadcastActivePack();
+        broadcastUpdateBadgeState();
 
         const res = {
           status: 'updated',
@@ -1234,12 +1639,46 @@ function createOtaController(options = {}) {
           packVersion: parsedPack.packVersion,
           dictCount: valid.dictCount,
           attrCount: valid.attrCount,
-          manifest
+          manifest,
+          ...(optionalEngineUpdate ? { engineUpdate: optionalEngineUpdate } : {})
         };
         if (manual) await showManualDialog(res);
         return res;
       } catch (err) {
         errors.push(`${baseUrl}: ${err && err.message ? err.message : String(err)}`);
+      }
+    }
+
+    if (manual) {
+      cleanupStaleUpdateState();
+      const cachedEngine = state.availableEngineUpdate && isEngineUpdateStillActive(state.availableEngineUpdate)
+        ? { ...state.availableEngineUpdate }
+        : null;
+      const consumedPack = state.unreadPackUpdate ? { ...state.unreadPackUpdate } : null;
+      if (cachedEngine || consumedPack) {
+        if (consumedPack) {
+          state.unreadPackUpdate = null;
+          saveStateSync();
+          broadcastUpdateBadgeState();
+        }
+        const fallbackRes = cachedEngine
+          ? {
+              status: cachedEngine.required ? 'engine_upgrade_required' : 'engine_update_available',
+              packVersion: getActiveVersion(),
+              engineUpdate: cachedEngine,
+              ...(consumedPack ? { autoSyncedPack: consumedPack } : {}),
+              offlineCached: true,
+              error: errors.join('; ')
+            }
+          : {
+              status: 'pack_auto_synced',
+              packVersion: getActiveVersion(),
+              autoSyncedPack: consumedPack,
+              offlineCached: true,
+              error: errors.join('; ')
+            };
+        await showManualDialog(fallbackRes);
+        return fallbackRes;
       }
     }
 
@@ -1257,7 +1696,19 @@ function createOtaController(options = {}) {
     if (inFlightCheck) {
       if (manual && !inFlightManual) {
         inFlightManual = true;
-        return inFlightCheck.then((res) => showManualDialog(res).then(() => res)).finally(() => {
+        return inFlightCheck.then((res) => {
+          let dialogRes = res;
+          if (state.unreadPackUpdate) {
+            const consumed = { ...state.unreadPackUpdate };
+            clearUnreadPackUpdate();
+            if (dialogRes && dialogRes.status === 'up_to_date') {
+              dialogRes = { ...dialogRes, status: 'pack_auto_synced', autoSyncedPack: consumed };
+            } else if (dialogRes && (dialogRes.status === 'engine_update_available' || dialogRes.status === 'engine_upgrade_required')) {
+              dialogRes = { ...dialogRes, autoSyncedPack: consumed };
+            }
+          }
+          return showManualDialog(dialogRes).then(() => dialogRes);
+        }).finally(() => {
           inFlightManual = false;
         });
       }
@@ -1324,6 +1775,10 @@ function createOtaController(options = {}) {
     toggleAutoMtEnabled,
     onAutoMtChange,
     translateDynamicText,
+    getUpdateBadgeState,
+    onUpdateBadgeChange,
+    dismissEngineUpdate,
+    clearUnreadPackUpdate,
     getInitialStateScript,
     t
   };
@@ -1367,6 +1822,10 @@ module.exports = {
   toggleAutoMtEnabled: () => getDefaultController().toggleAutoMtEnabled(),
   onAutoMtChange: (fn) => getDefaultController().onAutoMtChange(fn),
   translateDynamicText: (text) => getDefaultController().translateDynamicText(text),
+  getUpdateBadgeState: () => getDefaultController().getUpdateBadgeState(),
+  onUpdateBadgeChange: (fn) => getDefaultController().onUpdateBadgeChange(fn),
+  dismissEngineUpdate: (version) => getDefaultController().dismissEngineUpdate(version),
+  clearUnreadPackUpdate: () => getDefaultController().clearUnreadPackUpdate(),
   getInitialStateScript: () => getDefaultController().getInitialStateScript(),
   t: (zh, en) => getDefaultController().t(zh, en)
 };

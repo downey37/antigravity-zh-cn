@@ -35,6 +35,7 @@ function verifyDeployedAsar({ deployedAsar, projectRoot }) {
     assert(ipcCode.includes('translateContextMenuLabel'), 'ipcHandlers.js must include translateContextMenuLabel');
     assert(ipcCode.includes('getNativeContextDict'), 'ipcHandlers.js must integrate OTA getNativeContextDict');
     assert(ipcCode.includes('i18n-ota:check-updates'), 'ipcHandlers.js must register i18n-ota:check-updates IPC handler');
+    assert(ipcCode.includes("ipcMain.handle('i18n-ota:get-update-badge'"), 'ipcHandlers.js must register i18n-ota:get-update-badge IPC handler');
     assert(ipcCode.includes("ipcMain.handle('i18n-ota:toggle-language'") && ipcCode.includes("ipcMain.handle('i18n-ota:get-language-enabled'"), 'ipcHandlers.js must register language toggle IPC handlers via ipcMain.handle');
     assert(ipcCode.includes("ipcMain.handle('i18n-ota:translate-dynamic'") && ipcCode.includes("ipcMain.handle('i18n-ota:get-auto-mt-enabled'") && ipcCode.includes("ipcMain.handle('i18n-ota:toggle-auto-mt'"), 'ipcHandlers.js must register dynamic auto-MT IPC handlers via ipcMain.handle');
     assert(ipcCode.includes('isI18nEnabled') && ipcCode.includes('function _i18nT('), 'ipcHandlers.js must respect isI18nEnabled and define _i18nT');
@@ -42,12 +43,14 @@ function verifyDeployedAsar({ deployedAsar, projectRoot }) {
     assert(
       (preloadCode.match(/exposeInMainWorld\('antigravityI18nOta'/g) || []).length === 2 &&
       preloadCode.includes('i18n-ota:check-updates') &&
+      preloadCode.includes('getUpdateBadge') &&
+      preloadCode.includes('i18n-ota:get-update-badge') &&
       preloadCode.includes('toggleLanguage') &&
       preloadCode.includes('i18n-ota:toggle-language') &&
       preloadCode.includes('translateDynamicText') &&
       preloadCode.includes('getAutoMtEnabled') &&
       preloadCode.includes('toggleAutoMt'),
-      'preload.js must expose antigravityI18nOta (including auto-MT IPC) in both remote and local window branches'
+      'preload.js must expose antigravityI18nOta (including update badge & auto-MT IPC) in both remote and local window branches'
     );
     const mainCode = asar.extractFile(deployedAsar, path.join('dist', 'main.js')).toString('utf8');
     assert(mainCode.includes('antigravity-i18n-check-update') && mainCode.includes('antigravity-i18n-toggle-lang') && mainCode.includes('function _i18nT(') && mainCode.includes('切换为英文原文'), 'main.js must add OTA check, language toggle, and _i18nT');
@@ -110,9 +113,17 @@ function verifyDeployedAsar({ deployedAsar, projectRoot }) {
         }
         if (id === 'electron') return { Menu: {}, dialog: {} };
         if (id === 'crypto') return require('crypto');
+        if (id.startsWith('./') || id.startsWith('../')) {
+          const normPosix = path.posix.join(path.posix.dirname(filename.replace(/\\/g, '/')), id);
+          const asarRel = normPosix.endsWith('.js') ? normPosix : `${normPosix}.js`;
+          try {
+            const depCode = asar.extractFile(deployedAsar, path.normalize(asarRel)).toString('utf8');
+            return loadPatchedCjs(depCode, asarRel);
+          } catch (_) {}
+        }
         return require(id);
       };
-      const fn = vm.runInNewContext(`(function(exports, require, module) {\n${code}\n})`, { console, URL, Buffer }, { filename });
+      const fn = vm.runInNewContext(`(function(exports, require, module) {\n${code}\n})`, { console, URL, Buffer, process }, { filename });
       fn(mod.exports, customRequire, mod);
       return mod.exports;
     };

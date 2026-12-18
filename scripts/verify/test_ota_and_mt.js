@@ -171,12 +171,15 @@ async function runOtaControllerVerification() {
     });
     ctrl.registerWebContents(mockWc);
 
-    // 2a. Primary fails -> fallback succeeds -> broadcasts to main + plugin subframe only (never external https)
+    // 2a. Primary fails -> fallback succeeds -> broadcasts pack to main + plugin subframe only (never external https) & lights unread pack badge on main frame
     const r1 = await ctrl.checkForUpdates({ manual: false });
     assert.strictEqual(r1.status, 'updated');
     assert.strictEqual(r1.packVersion, samplePack.packVersion);
     assert.strictEqual(packDownloads, 1);
-    assert.strictEqual(mainExecs.length, 1);
+    assert.strictEqual(mainExecs.filter((c) => c.includes('__antigravityApplyOtaPack')).length, 1);
+    assert.strictEqual(mainExecs.filter((c) => c.includes('__antigravitySetUpdateBadgeState')).length, 1);
+    assert.strictEqual(ctrl.getUpdateBadgeState().hasUpdate, true);
+    assert.strictEqual(ctrl.getUpdateBadgeState().kind, 'pack');
     assert.strictEqual(pluginFrameExecs.length, 1);
     assert.strictEqual(extFrameExecs.length, 0, 'OTA broadcast must never inject into third-party external subframes');
     assert.strictEqual(ctrl.getNativeContextDict().exactMap.get('OTA Live Test Key'), 'OTA 实时测试词条');
@@ -231,13 +234,13 @@ async function runOtaControllerVerification() {
     const unsubscribe = ctrl.onLanguageChange((enabled) => langEvents.push(enabled));
     assert.strictEqual(ctrl.isI18nEnabled(), true);
     assert.strictEqual(ctrl.t('中文', 'English'), '中文');
-    assert.strictEqual(ctrl.getInitialStateScript(), 'window.__ANTIGRAVITY_I18N_INITIAL_ENABLED__ = true;\nwindow.__ANTIGRAVITY_I18N_AUTO_MT_ENABLED__ = true;');
+    assert(ctrl.getInitialStateScript().startsWith('window.__ANTIGRAVITY_I18N_INITIAL_ENABLED__ = true;\nwindow.__ANTIGRAVITY_I18N_AUTO_MT_ENABLED__ = true;\nwindow.__ANTIGRAVITY_I18N_UPDATE_BADGE__ = '));
     const preToggleMainCount = mainExecs.length;
     const preTogglePluginCount = pluginFrameExecs.length;
     assert.strictEqual(ctrl.setI18nEnabled(false), false);
     assert.strictEqual(ctrl.isI18nEnabled(), false);
     assert.strictEqual(ctrl.t('中文', 'English'), 'English');
-    assert.strictEqual(ctrl.getInitialStateScript(), 'window.__ANTIGRAVITY_I18N_INITIAL_ENABLED__ = false;\nwindow.__ANTIGRAVITY_I18N_AUTO_MT_ENABLED__ = true;');
+    assert(ctrl.getInitialStateScript().startsWith('window.__ANTIGRAVITY_I18N_INITIAL_ENABLED__ = false;\nwindow.__ANTIGRAVITY_I18N_AUTO_MT_ENABLED__ = true;\nwindow.__ANTIGRAVITY_I18N_UPDATE_BADGE__ = '));
     assert.deepStrictEqual(langEvents, [false]);
     assert.strictEqual(mainExecs.length, preToggleMainCount + 1);
     assert(mainExecs[mainExecs.length - 1].includes('__antigravitySetI18nEnabled(false)'));
@@ -254,7 +257,7 @@ async function runOtaControllerVerification() {
     });
     assert.strictEqual(relaunchedOffCtrl.isI18nEnabled(), false, 'New controller after restart must remember English preference');
     assert.strictEqual(relaunchedOffCtrl.t('中文', 'English'), 'English');
-    assert.strictEqual(relaunchedOffCtrl.getInitialStateScript(), 'window.__ANTIGRAVITY_I18N_INITIAL_ENABLED__ = false;\nwindow.__ANTIGRAVITY_I18N_AUTO_MT_ENABLED__ = true;');
+    assert(relaunchedOffCtrl.getInitialStateScript().startsWith('window.__ANTIGRAVITY_I18N_INITIAL_ENABLED__ = false;\nwindow.__ANTIGRAVITY_I18N_AUTO_MT_ENABLED__ = true;\nwindow.__ANTIGRAVITY_I18N_UPDATE_BADGE__ = '));
 
     assert.strictEqual(ctrl.toggleI18nEnabled(), true);
     assert.deepStrictEqual(langEvents, [false, true]);
@@ -277,9 +280,9 @@ async function runOtaControllerVerification() {
       env: { ANTIGRAVITY_I18N_DISABLED: '1' }
     });
     assert.strictEqual(envDisabledCtrl.isI18nEnabled(), false);
-    assert.strictEqual(envDisabledCtrl.getInitialStateScript(), 'window.__ANTIGRAVITY_I18N_INITIAL_ENABLED__ = false;\nwindow.__ANTIGRAVITY_I18N_AUTO_MT_ENABLED__ = true;');
+    assert(envDisabledCtrl.getInitialStateScript().startsWith('window.__ANTIGRAVITY_I18N_INITIAL_ENABLED__ = false;\nwindow.__ANTIGRAVITY_I18N_AUTO_MT_ENABLED__ = true;\nwindow.__ANTIGRAVITY_I18N_UPDATE_BADGE__ = '));
 
-    // 2h. Manual dialog respects English mode & nodeHttpFetchText 302 redirect never leaks _redirectDepth header
+    // 2h. Manual dialog respects English mode (first consumes unread background auto-sync, second reports up_to_date) & nodeHttpFetchText 302 redirect never leaks _redirectDepth header
     mode = 'normal';
     const dlgBoxes = [];
     const enCtrl = createOtaController({
@@ -297,11 +300,17 @@ async function runOtaControllerVerification() {
       minAttrCount: 1,
       env: { ANTIGRAVITY_I18N_DISABLED: '1' }
     });
-    const mRes = await enCtrl.checkForUpdates({ manual: true });
-    assert.strictEqual(mRes.status, 'up_to_date');
+    const mRes1 = await enCtrl.checkForUpdates({ manual: true });
+    assert.strictEqual(mRes1.status, 'pack_auto_synced');
     assert.strictEqual(dlgBoxes[0].title, 'Check i18n Updates');
-    assert.strictEqual(dlgBoxes[0].message, 'Localization Pack Is Up to Date');
+    assert.strictEqual(dlgBoxes[0].message, 'Latest Localization Pack Auto-Synced');
     assert.deepStrictEqual(dlgBoxes[0].buttons, ['OK']);
+
+    const mRes2 = await enCtrl.checkForUpdates({ manual: true });
+    assert.strictEqual(mRes2.status, 'up_to_date');
+    assert.strictEqual(dlgBoxes[1].title, 'Check i18n Updates');
+    assert.strictEqual(dlgBoxes[1].message, 'Localization Pack Is Up to Date');
+    assert.deepStrictEqual(dlgBoxes[1].buttons, ['OK']);
 
     const origFetch = globalThis.fetch;
     globalThis.fetch = undefined;
@@ -319,6 +328,139 @@ async function runOtaControllerVerification() {
     } finally {
       globalThis.fetch = origFetch;
     }
+
+    // 2i. Update reminder badge lifecycle: background dict auto-sync badge + optional/required engine badge + 3-button dismiss/later/download + version re-trigger + upgrade auto-clear
+    const badgeDir = fs.mkdtempSync(path.join(tmpCacheDir, 'badge-'));
+    let remoteManifest = {
+      ...sampleManifest,
+      engineVersion: '1.0.0',
+      minEngineVersion: '0.3.0',
+      notes: 'background silent dict sync'
+    };
+    let remoteOffline = false;
+    let nextDialogResponse = 0;
+    const badgeDlgs = [];
+    const openedUrls = [];
+    const badgeExecs = [];
+    const badgeEvents = [];
+    const badgeMockWc = {
+      isDestroyed: () => false,
+      getURL: () => 'https://antigravity.local/app',
+      once: () => {},
+      executeJavaScript: (code) => { badgeExecs.push(code); return Promise.resolve(); },
+      mainFrame: { framesInSubtree: [] }
+    };
+    const makeBadgeCtrl = (localEngineVer = '1.0.0', extraEnv = {}) => createOtaController({
+      electron: {
+        dialog: {
+          showMessageBox: async (...args) => {
+            badgeDlgs.push(args[args.length - 1]);
+            return { response: nextDialogResponse };
+          }
+        },
+        shell: {
+          openExternal: async (u) => { openedUrls.push(u); }
+        }
+      },
+      cacheDir: badgeDir,
+      baseUrls: ['https://mock-ota.local'],
+      minDictCount: 1,
+      minAttrCount: 1,
+      builtinMeta: {
+        schemaVersion: 1,
+        engineVersion: localEngineVer,
+        packVersion: '2026.11.24.000000',
+        builtAt: '2026-11-24T00:00:00.000Z'
+      },
+      fetchText: async (urlStr) => {
+        if (remoteOffline) throw new Error('network offline');
+        if (urlStr.includes('manifest.json')) {
+          return { status: 200, etag: `"e-${remoteManifest.engineVersion}-${remoteManifest.packVersion}"`, text: JSON.stringify(remoteManifest) };
+        }
+        return { status: 200, etag: '', text: samplePackText };
+      },
+      env: extraEnv
+    });
+
+    const bCtrl = makeBadgeCtrl('1.0.0');
+    bCtrl.registerWebContents(badgeMockWc);
+    const unsubBadge = bCtrl.onUpdateBadgeChange((st) => badgeEvents.push(st));
+    assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, false);
+
+    // (1) Background dict-pack silent hot-update lights pack badge & persists across restart
+    const bBgPack = await bCtrl.checkForUpdates({ manual: false });
+    assert.strictEqual(bBgPack.status, 'updated');
+    assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, true);
+    assert.strictEqual(bCtrl.getUpdateBadgeState().kind, 'pack');
+    assert.strictEqual(bCtrl.getUpdateBadgeState().packUpdate.packVersion, samplePack.packVersion);
+    assert(badgeExecs.some((c) => c.includes('__antigravitySetUpdateBadgeState') && c.includes('"hasUpdate":true')));
+    assert.strictEqual(makeBadgeCtrl('1.0.0').getUpdateBadgeState().kind, 'pack', 'Unread pack update badge must persist across restart');
+
+    // (2) Manual check after background silent hot-update displays auto-synced notice and clears dot immediately
+    const bManualPack = await bCtrl.checkForUpdates({ manual: true });
+    assert.strictEqual(bManualPack.status, 'pack_auto_synced');
+    assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, false, 'Clicking Check i18n Updates must clear unread pack badge');
+    assert.strictEqual(badgeDlgs[badgeDlgs.length - 1].message, '后台已自动同步最新汉化词库');
+
+    // (3) Background optional engine update (1.1.0 > 1.0.0) lights engine badge & persists across restart
+    remoteManifest = { ...remoteManifest, engineVersion: '1.1.0', notes: '新增主题色更新提醒' };
+    const bBgEng = await bCtrl.checkForUpdates({ manual: false });
+    assert.strictEqual(bBgEng.status, 'engine_update_available');
+    assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, true);
+    assert.strictEqual(bCtrl.getUpdateBadgeState().kind, 'engine');
+    assert.strictEqual(bCtrl.getUpdateBadgeState().engineUpdate.engineVersion, '1.1.0');
+    assert.strictEqual(makeBadgeCtrl('1.0.0').getUpdateBadgeState().kind, 'engine', 'Engine update badge must persist across restart');
+
+    // (4) Manual check -> "稍后再说" (index 2) keeps dot ON
+    nextDialogResponse = 2;
+    await bCtrl.checkForUpdates({ manual: true });
+    const engDlgLater = badgeDlgs[badgeDlgs.length - 1];
+    assert.deepStrictEqual(engDlgLater.buttons, ['前往下载更新', '忽略此版本', '稍后再说']);
+    assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, true, 'Choosing Later must keep engine update dot visible');
+
+    // (5) Manual check -> "前往下载更新" (index 0) opens releaseUrl and keeps dot ON until upgraded or skipped
+    nextDialogResponse = 0;
+    await bCtrl.checkForUpdates({ manual: true });
+    assert.strictEqual(openedUrls[openedUrls.length - 1], sampleManifest.releaseUrl);
+    assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, true, 'Opening download URL must keep dot until upgraded or skipped');
+
+    // (6) Manual check -> "忽略此版本" (index 1) persists dismissedEngineVersion & immediately turns dot OFF
+    nextDialogResponse = 1;
+    await bCtrl.checkForUpdates({ manual: true });
+    assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, false, 'Skipping version must clear update dot immediately');
+    assert.strictEqual(makeBadgeCtrl('1.0.0').getUpdateBadgeState().hasUpdate, false, 'Skipped engine version must remain hidden after restart');
+
+    // (7) Manual check while already dismissed still shows update dialog with 2 buttons [前往下载更新, 关闭] and keeps dot OFF
+    nextDialogResponse = 1;
+    await bCtrl.checkForUpdates({ manual: true });
+    assert.deepStrictEqual(badgeDlgs[badgeDlgs.length - 1].buttons, ['前往下载更新', '关闭']);
+    assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, false);
+
+    // (8) Newer engine release (1.2.0 > dismissed 1.1.0) re-lights the dot
+    remoteManifest = { ...remoteManifest, engineVersion: '1.2.0', notes: '1.2.0 发布' };
+    const bBgEng2 = await bCtrl.checkForUpdates({ manual: false });
+    assert.strictEqual(bBgEng2.status, 'engine_update_available');
+    assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, true, 'Strictly newer version must re-light update dot');
+    assert.strictEqual(bCtrl.getUpdateBadgeState().engineUpdate.engineVersion, '1.2.0');
+
+    // (9) Offline manual check with cached engine update still shows update dialog & allows skip
+    remoteOffline = true;
+    nextDialogResponse = 2;
+    const bOfflineEng = await bCtrl.checkForUpdates({ manual: true });
+    assert.strictEqual(bOfflineEng.status, 'engine_update_available');
+    assert.strictEqual(bOfflineEng.offlineCached, true);
+    assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, true);
+    remoteOffline = false;
+
+    // (10) Upgrading local engine to 1.2.0 auto-clears stale availableEngineUpdate on startup
+    const upgradedCtrl = makeBadgeCtrl('1.2.0');
+    assert.strictEqual(upgradedCtrl.getUpdateBadgeState().hasUpdate, false, 'Upgrading local engine to >= remote version must auto-clear badge');
+
+    // (11) ANTIGRAVITY_I18N_NO_OTA=1 suppresses badge completely
+    const noOtaBadgeCtrl = makeBadgeCtrl('1.0.0', { ANTIGRAVITY_I18N_NO_OTA: '1' });
+    assert.strictEqual(noOtaBadgeCtrl.getUpdateBadgeState().hasUpdate, false);
+    assert(badgeEvents.length >= 2, 'onUpdateBadgeChange must emit state transitions');
+    unsubBadge();
   } finally {
     await new Promise((resolve) => server.close(resolve));
     fs.rmSync(tmpCacheDir, { recursive: true, force: true });
@@ -472,9 +614,10 @@ async function runAutoMtVerification({ i18nCode, projectRoot }) {
     assert.strictEqual(ctrl.setAutoMtEnabled(false), false);
     assert.deepStrictEqual(autoMtEvents, [false]);
     assert(broadcastExecs.some((c) => c.includes('__antigravitySetAutoMtEnabled(false)')));
-    assert.strictEqual(
-      ctrl.getInitialStateScript(),
-      'window.__ANTIGRAVITY_I18N_INITIAL_ENABLED__ = true;\nwindow.__ANTIGRAVITY_I18N_AUTO_MT_ENABLED__ = false;'
+    assert(
+      ctrl.getInitialStateScript().startsWith(
+        'window.__ANTIGRAVITY_I18N_INITIAL_ENABLED__ = true;\nwindow.__ANTIGRAVITY_I18N_AUTO_MT_ENABLED__ = false;\nwindow.__ANTIGRAVITY_I18N_UPDATE_BADGE__ = '
+      )
     );
     const disabledRes = await ctrl.translateDynamicText('Another new announcement message here.');
     assert.strictEqual(disabledRes.status, 'disabled');
