@@ -419,29 +419,55 @@ async function runOtaControllerVerification() {
     assert.strictEqual(bCtrl.getUpdateBadgeState().engineUpdate.engineVersion, '1.1.0');
     assert.strictEqual(makeBadgeCtrl('1.0.0').getUpdateBadgeState().kind, 'engine', 'Engine update badge must persist across restart');
 
-    // (4) Manual check -> "稍后再说" (index 3) keeps dot ON
-    nextDialogResponse = 3;
+    // (4) Manual check -> "稍后再说" (index 2) keeps dot ON (no browser download button)
+    nextDialogResponse = 2;
     await bCtrl.checkForUpdates({ manual: true });
     const engDlgLater = badgeDlgs[badgeDlgs.length - 1];
-    assert.deepStrictEqual(engDlgLater.buttons, ['立即更新并重启', '前往下载页面', '忽略此版本', '稍后再说']);
+    assert.deepStrictEqual(engDlgLater.buttons, ['立即更新并重启', '忽略此版本', '稍后再说']);
     assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, true, 'Choosing Later must keep engine update dot visible');
 
-    // (5) Manual check -> "前往下载页面" (index 1) opens releaseUrl and keeps dot ON until upgraded or skipped
-    nextDialogResponse = 1;
-    await bCtrl.checkForUpdates({ manual: true });
-    assert.strictEqual(openedUrls[openedUrls.length - 1], sampleManifest.releaseUrl);
-    assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, true, 'Opening download URL must keep dot until upgraded or skipped');
+    // (5) Manual check with suppressDialog: true (modal UI path) returns enriched payload without invoking OS showMessageBox,
+    //     and live renderer modal handler (__antigravityOpenUpdateModal -> true) also bypasses OS showMessageBox
+    const dlgsBeforeSuppress = badgeDlgs.length;
+    const modalPayload = await bCtrl.checkForUpdates({ manual: true, suppressDialog: true });
+    assert.strictEqual(badgeDlgs.length, dlgsBeforeSuppress, 'suppressDialog must not invoke OS showMessageBox');
+    assert.strictEqual(modalPayload.status, 'engine_update_available');
+    assert.strictEqual(modalPayload.currentEngineVersion, '1.0.0');
+    assert.strictEqual(modalPayload.engineUpdate.engineVersion, '1.1.0');
+    assert.strictEqual(modalPayload.engineUpdate.ready, false);
+    assert.strictEqual(modalPayload.engineUpdate.dismissed, false);
 
-    // (6) Manual check -> "忽略此版本" (index 2) persists dismissedEngineVersion & immediately turns dot OFF
-    nextDialogResponse = 2;
+    let modalOpenedScripts = 0;
+    const modalMockWc = {
+      isDestroyed: () => false,
+      getURL: () => 'https://antigravity.local/app',
+      once: () => {},
+      executeJavaScript: (code) => {
+        badgeExecs.push(code);
+        if (code.includes('__antigravityOpenUpdateModal')) {
+          modalOpenedScripts++;
+          return Promise.resolve(true);
+        }
+        return Promise.resolve();
+      },
+      mainFrame: { framesInSubtree: [] }
+    };
+    bCtrl.registerWebContents(modalMockWc);
+    await bCtrl.checkForUpdates({ manual: true });
+    assert.strictEqual(modalOpenedScripts, 1, 'Manual check without suppressDialog must prefer opening in-app renderer modal');
+    assert.strictEqual(badgeDlgs.length, dlgsBeforeSuppress, 'Opening in-app modal must skip fallback OS showMessageBox');
+    modalMockWc.isDestroyed = () => true; // remove from active candidates for subsequent fallback OS dialog tests
+
+    // (6) Manual check -> "忽略此版本" (index 1) persists dismissedEngineVersion & immediately turns dot OFF
+    nextDialogResponse = 1;
     await bCtrl.checkForUpdates({ manual: true });
     assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, false, 'Skipping version must clear update dot immediately');
     assert.strictEqual(makeBadgeCtrl('1.0.0').getUpdateBadgeState().hasUpdate, false, 'Skipped engine version must remain hidden after restart');
 
-    // (7) Manual check while already dismissed still shows update dialog with 3 buttons [立即更新并重启, 前往下载页面, 关闭] and keeps dot OFF
-    nextDialogResponse = 2;
+    // (7) Manual check while already dismissed still shows update dialog with 2 buttons [立即更新并重启, 关闭] and keeps dot OFF
+    nextDialogResponse = 1;
     await bCtrl.checkForUpdates({ manual: true });
-    assert.deepStrictEqual(badgeDlgs[badgeDlgs.length - 1].buttons, ['立即更新并重启', '前往下载页面', '关闭']);
+    assert.deepStrictEqual(badgeDlgs[badgeDlgs.length - 1].buttons, ['立即更新并重启', '关闭']);
     assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, false);
 
     // (8) Newer engine release (1.2.0 > dismissed 1.1.0) re-lights the dot
@@ -453,11 +479,12 @@ async function runOtaControllerVerification() {
 
     // (9) Offline manual check with cached engine update still shows update dialog & allows skip
     remoteOffline = true;
-    nextDialogResponse = 3;
+    nextDialogResponse = 2;
     const bOfflineEng = await bCtrl.checkForUpdates({ manual: true });
     assert.strictEqual(bOfflineEng.status, 'engine_update_available');
     assert.strictEqual(bOfflineEng.offlineCached, true);
     assert.strictEqual(bCtrl.getUpdateBadgeState().hasUpdate, true);
+    assert.strictEqual(openedUrls.length, 0, 'No flow should open external browser download URLs');
     remoteOffline = false;
 
     // (10) Upgrading local engine to 1.2.0 auto-clears stale availableEngineUpdate on startup
@@ -567,8 +594,24 @@ async function runOtaControllerVerification() {
     const validPortableSha = crypto.createHash('sha256').update(validPortableZip).digest('hex');
 
     let upgServerMode = 'ok';
+    let upgHttpHits = 0;
     const upgServer = http.createServer((req, res) => {
+      upgHttpHits++;
       const p = (req.url || '').split('?')[0];
+      if (p === '/manifest.json') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          schemaVersion: 1,
+          engineVersion: '1.2.0',
+          minEngineVersion: '0.3.0',
+          packVersion: '2026.12.18.000000',
+          builtAt: '2026-12-18T00:00:00.000Z',
+          portableUrl: `http://127.0.0.1:${upgServer.address().port}/v1.2.0.zip`,
+          portableSha256Url: `http://127.0.0.1:${upgServer.address().port}/v1.2.0.zip.sha256`,
+          notes: 'v1.2.0 后台预下载测试'
+        }));
+        return;
+      }
       if (p === '/v1.2.0.zip.sha256') {
         if (upgServerMode === '404') { res.writeHead(404); res.end('missing'); return; }
         res.writeHead(200, { 'Content-Type': 'text/plain' });
@@ -596,16 +639,18 @@ async function runOtaControllerVerification() {
       const spawnedWatchers = [];
       let quitPrepared = 0;
       const upgDlgs = [];
+      const upgDlgResponses = [];
       const upgNotifs = [];
       const upgCtrl = createOtaController({
         electron: {
           dialog: {
             showMessageBox: async (...args) => {
               upgDlgs.push(args[args.length - 1]);
-              return { response: 0 };
+              const nextResp = upgDlgResponses.length > 0 ? upgDlgResponses.shift() : 0;
+              return { response: nextResp };
             }
           },
-          shell: { openExternal: async () => {} },
+          shell: { openExternal: async () => { throw new Error('openExternal must not be invoked'); } },
           Notification: Object.assign(
             function MockNotification(opts) {
               this.opts = opts;
@@ -640,12 +685,17 @@ async function runOtaControllerVerification() {
         portableSha256Url: `http://127.0.0.1:${upgPort}/v1.2.0.zip.sha256`
       };
 
-      // (a) HTTP 404 fails gracefully without spawning watcher or quitting
+      // (a) HTTP 404 fails gracefully without spawning watcher or quitting, and fallback OS dialog offers [重试, 关闭]
       upgServerMode = '404';
       const r404 = await upgCtrl.installEngineUpdate(engineInfo);
       assert.strictEqual(r404.status, 'error');
       assert.strictEqual(spawnedWatchers.length, 0);
       assert.strictEqual(quitPrepared, 0);
+
+      upgDlgResponses.push(0, 1); // click 立即更新并重启 -> 404 error dialog -> click 关闭
+      await upgCtrl.checkForUpdates({ manual: true });
+      assert(upgDlgs.length >= 2);
+      assert.deepStrictEqual(upgDlgs[upgDlgs.length - 1].buttons, ['重试', '关闭']);
 
       // (b) Tampered SHA-256 fails cleanly without spawning watcher or leaving pending status
       upgServerMode = 'bad_sha';
@@ -654,11 +704,28 @@ async function runOtaControllerVerification() {
       assert(rBadSha.error.includes('SHA-256 mismatch'));
       assert.strictEqual(spawnedWatchers.length, 0);
       assert.strictEqual(quitPrepared, 0);
+      assert.strictEqual(upgCtrl.getStagedEngineUpdate(engineInfo), null);
 
-      // (c) Happy path: 302 redirect -> SHA-256 verified -> extracted -> staged to patch-runtime/v1.2.0 -> watcher spawned -> graceful quit
+      // (c) Background pre-staging downloads, verifies SHA-256, marks badge ready, switches OS CTA to 立即重启并更新,
+      //     and subsequent installEngineUpdate reuses staged cache with 0 extra HTTP requests
       upgServerMode = 'ok';
+      const stagedRes = await upgCtrl.stageEngineUpdate(engineInfo, { background: true });
+      assert.strictEqual(stagedRes.status, 'staged');
+      assert.strictEqual(stagedRes.cached, false);
+      assert.strictEqual(stagedRes.version, '1.2.0');
+      assert.strictEqual(stagedRes.sha256, validPortableSha);
+      assert(upgCtrl.getStagedEngineUpdate(engineInfo), 'Staged package must be discoverable');
+      assert.strictEqual(upgCtrl.getUpdateBadgeState().engineUpdate.ready, true, 'Badge state must expose ready: true once pre-staged');
+
+      upgDlgResponses.push(2); // 稍后再说
+      await upgCtrl.checkForUpdates({ manual: true });
+      assert.deepStrictEqual(upgDlgs[upgDlgs.length - 1].buttons, ['立即重启并更新', '忽略此版本', '稍后再说']);
+
+      const hitsBeforeInstall = upgHttpHits;
       const rOk = await upgCtrl.installEngineUpdate(engineInfo);
       assert.strictEqual(rOk.status, 'restarting');
+      assert.strictEqual(rOk.fromStagedCache, true, 'installEngineUpdate must reuse pre-staged package');
+      assert.strictEqual(upgHttpHits, hitsBeforeInstall, 'Reusing pre-staged package must make 0 extra HTTP requests');
       assert.strictEqual(rOk.version, '1.2.0');
       assert.strictEqual(rOk.sha256, validPortableSha);
       assert.strictEqual(spawnedWatchers.length, 1);

@@ -1357,7 +1357,7 @@ function runMutationConvergenceVerification(i18nCode) {
   assert.strictEqual(liveLogoUpdText.nodeValue, '检查更新');
   assert.strictEqual(liveLogoMenu.querySelectorAll('[data-antigravity-i18n-ota-item="true"]').length, 1);
 
-  // Update badge toggling under live MutationObserver must converge within <= 2 ticks with zero loop
+  // Update badge toggling & in-app update modal under live MutationObserver must converge cleanly with zero loop & full i18n isolation
   sandbox.window.__antigravitySetUpdateBadgeState({
     hasUpdate: true,
     kind: 'pack',
@@ -1369,6 +1369,34 @@ function runMutationConvergenceVerification(i18nCode) {
   sandbox.window.__antigravitySetUpdateBadgeState({ hasUpdate: false, kind: '', engineUpdate: null, packUpdate: null });
   assert(flushMutations() <= 2, 'Clearing update badge must converge cleanly under live MutationObserver');
   assert.strictEqual(liveLogoMenu.querySelector('[data-antigravity-i18n-ota-item="true"]').getAttribute('data-antigravity-i18n-update-badge'), null);
+
+  assert.strictEqual(
+    sandbox.window.__antigravityOpenUpdateModal({
+      status: 'engine_update_available',
+      currentEngineVersion: '1.0.0',
+      packVersion: '2026.12.18.093508',
+      engineUpdate: {
+        engineVersion: '1.2.0',
+        minEngineVersion: '0.3.0',
+        required: false,
+        ready: true,
+        dismissed: false,
+        notes: 'Settings UI release note preserved untouched'
+      }
+    }),
+    true
+  );
+  assert(flushMutations() <= 2, 'Opening in-app update modal must converge within <= 2 ticks under live MutationObserver');
+  const liveModalRoot = body.querySelector('[data-antigravity-i18n-modal-root="true"]');
+  assert(liveModalRoot, 'In-app update modal root must mount in body');
+  assert.strictEqual(liveModalRoot.getAttribute('data-browser-occluder'), 'true');
+  assert.strictEqual(
+    liveModalRoot.querySelector('[data-antigravity-i18n-modal-notes="true"]').textContent,
+    'Settings UI release note preserved untouched',
+    'In-app update modal subtree must be isolated from i18n text rewriting'
+  );
+  assert.strictEqual(sandbox.window.__antigravityCloseUpdateModal(true), true);
+  assert.strictEqual(body.querySelector('[data-antigravity-i18n-modal-root="true"]'), null);
 
   // 9. Live MO + OTA hot-reload + [中 | EN] toggle preserves split nodes & converges
   const otaSettingsSpan = new DomElement('SPAN');
@@ -1434,4 +1462,210 @@ function runMutationConvergenceVerification(i18nCode) {
   assert.strictEqual(dedupAttrWalks, 1, 'Immediate childList MO must skip node already translated by appendChild');
 }
 
-module.exports = { runDomLifecycleVerification, runMutationConvergenceVerification };
+async function runUpdateModalAsyncVerification(i18nCode) {
+  const { DomNode, DomElement, makeText } = createMockDomEnv();
+  const html = new DomElement('HTML');
+  html.isConnected = true;
+  const body = new DomElement('BODY');
+  html.appendChild(body);
+  const rootDiv = new DomElement('DIV');
+  rootDiv.id = 'root';
+  body.appendChild(rootDiv);
+
+  const keyListeners = [];
+  const checkCalls = [];
+  const installCalls = [];
+  const dismissCalls = [];
+  let nextCheckResult = {
+    status: 'engine_update_available',
+    currentEngineVersion: '1.0.0',
+    packVersion: '2026.12.18.093508',
+    autoSyncedPack: { packVersion: '2026.12.18.093508', dictCount: 5713, attrCount: 585 },
+    engineUpdate: {
+      engineVersion: '1.2.0',
+      minEngineVersion: '0.3.0',
+      required: false,
+      ready: true,
+      dismissed: false,
+      notes: '支持应用内一键下载校验与 Antigravity 原生风格更新弹窗'
+    }
+  };
+  let nextInstallResult = { status: 'error', error: 'HTTP 404' };
+
+  const sandbox = {
+    console, setTimeout, clearTimeout,
+    Node: DomNode,
+    Element: DomElement,
+    KeyboardEvent: function (type, init) { this.type = type; Object.assign(this, init || {}); },
+    NodeFilter: { SHOW_TEXT: 4, SHOW_ELEMENT: 1 },
+    MutationObserver: class { observe() {} },
+    requestAnimationFrame: (cb) => { cb(); return 1; },
+    window: {
+      location: { protocol: 'app:' },
+      history: {},
+      addEventListener() {},
+      antigravityI18nOta: {
+        checkForUpdates: (opts) => {
+          checkCalls.push(opts);
+          return Promise.resolve(nextCheckResult);
+        },
+        installEngineUpdate: (info) => {
+          installCalls.push(info);
+          return Promise.resolve(nextInstallResult);
+        },
+        dismissEngineUpdate: (ver) => {
+          dismissCalls.push(ver);
+          return Promise.resolve({ dismissedEngineVersion: ver });
+        },
+        toggleLanguage: () => {
+          const next = sandbox.window.__antigravitySetI18nEnabled(!sandbox.window.__antigravityIsI18nEnabled());
+          return Promise.resolve({ enabled: next });
+        }
+      }
+    },
+    location: { protocol: 'app:' },
+    document: {
+      readyState: 'complete',
+      title: 'Antigravity',
+      documentElement: html,
+      body,
+      createElement: (tag) => new DomElement(String(tag).toUpperCase()),
+      createElementNS: (_ns, tag) => new DomElement(String(tag).toUpperCase()),
+      createTextNode: (val) => makeText(val),
+      dispatchEvent: () => {},
+      querySelectorAll: (sel) => html.querySelectorAll(sel),
+      addEventListener: (ev, fn) => {
+        if (ev === 'keydown') keyListeners.push(fn);
+      },
+      removeEventListener: (ev, fn) => {
+        if (ev === 'keydown') {
+          const idx = keyListeners.indexOf(fn);
+          if (idx >= 0) keyListeners.splice(idx, 1);
+        }
+      }
+    }
+  };
+  sandbox.window.document = sandbox.document;
+  vm.runInNewContext(i18nCode, sandbox);
+  const baseKeyListeners = keyListeners.length;
+
+  // Mount app-logo-menu with Check for Updates item so 检查汉化更新 is injected
+  const portal = new DomElement('DIV');
+  portal.setAttribute('data-base-ui-portal', 'true');
+  const menu = new DomElement('DIV');
+  menu.setAttribute('data-testid', 'app-logo-menu');
+  menu.setAttribute('role', 'menu');
+  const group = new DomElement('DIV');
+  group.setAttribute('role', 'group');
+  const upd = new DomElement('DIV');
+  upd.setAttribute('role', 'menuitem');
+  upd.appendChild(makeText('Check for Updates'));
+  group.appendChild(upd);
+  menu.appendChild(group);
+  portal.appendChild(menu);
+  body.appendChild(portal);
+
+  const otaItem = menu.querySelector('[data-antigravity-i18n-ota-item="true"]');
+  assert(otaItem, '检查汉化更新 must be injected into app-logo-menu');
+
+  // Verify ready-badge tooltip in ZH & EN
+  sandbox.window.__antigravitySetUpdateBadgeState({
+    hasUpdate: true,
+    kind: 'engine',
+    engineUpdate: { engineVersion: '1.2.0', ready: true },
+    packUpdate: null
+  });
+  assert(otaItem.getAttribute('title').includes('已下载就绪'));
+  sandbox.window.__antigravitySetI18nEnabled(false);
+  assert(otaItem.getAttribute('title').includes('ready'));
+  sandbox.window.__antigravitySetI18nEnabled(true);
+
+  // Verify modal CSS uses Antigravity theme tokens
+  const cssText = html.querySelector('[data-antigravity-i18n-titlebar-style="true"]').textContent;
+  assert(
+    cssText.includes('[data-antigravity-i18n-modal-root="true"]') &&
+    cssText.includes('[data-antigravity-i18n-modal-card="true"]') &&
+    cssText.includes('var(--card') &&
+    cssText.includes('var(--primary') &&
+    cssText.includes('var(--border') &&
+    cssText.includes('var(--secondary'),
+    'In-app update modal CSS must synchronize with Antigravity native theme CSS variables'
+  );
+
+  // 1. Clicking 检查汉化更新 opens modal in loading state & invokes checkForUpdates({ ui: 'modal' })
+  otaItem._listeners.click[0]({ stopPropagation() {} });
+  let modalRoot = body.querySelector('[data-antigravity-i18n-modal-root="true"]');
+  assert(modalRoot, 'Clicking 检查汉化更新 must open in-app modal immediately');
+  assert.strictEqual(modalRoot.getAttribute('data-status'), 'loading');
+  assert.strictEqual(checkCalls[0] && checkCalls[0].ui, 'modal');
+
+  // Wait for checkForUpdates promise microtask to render engine update result
+  await new Promise((resolve) => setImmediate(resolve));
+  modalRoot = body.querySelector('[data-antigravity-i18n-modal-root="true"]');
+  assert.strictEqual(modalRoot.getAttribute('data-status'), 'engine_update_available');
+  assert(!modalRoot.textContent.includes('前往下载'), 'Modal must never display a manual browser download button');
+  assert(modalRoot.querySelector('[data-antigravity-i18n-modal-pill="true"]').textContent.includes('已下载就绪'));
+  assert(modalRoot.querySelector('[data-antigravity-i18n-modal-syncbar="true"]').textContent.includes('2026.12.18.093508'));
+  const primaryBtn = modalRoot.querySelector('[data-antigravity-i18n-modal-primary="true"]');
+  const skipBtn = modalRoot.querySelector('[data-antigravity-i18n-modal-skip="true"]');
+  const laterBtn = modalRoot.querySelector('[data-antigravity-i18n-modal-later="true"]');
+  assert.strictEqual(primaryBtn.textContent, '立即重启并更新');
+  assert.strictEqual(skipBtn.textContent, '忽略此版本');
+  assert.strictEqual(laterBtn.textContent, '稍后再说');
+
+  // 2. Clicking primary CTA handles download/verify error inline and switches CTA to 重试更新
+  primaryBtn._listeners.click[0]({ stopPropagation() {} });
+  assert.strictEqual(primaryBtn.disabled, true);
+  assert(primaryBtn.querySelector('[data-antigravity-i18n-modal-spinner="true"]'));
+  assert.strictEqual(installCalls.length, 1);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.strictEqual(primaryBtn.disabled, false);
+  assert.strictEqual(primaryBtn.textContent, '重试更新');
+  const errEl = modalRoot.querySelector('[data-antigravity-i18n-modal-error="true"]');
+  assert(errEl && errEl.textContent.includes('HTTP 404'));
+
+  // 3. Clicking retry with { status: 'restarting' } locks modal against Escape & shows restarting message
+  nextInstallResult = { status: 'restarting', version: '1.2.0' };
+  primaryBtn._listeners.click[0]({ stopPropagation() {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.strictEqual(primaryBtn.disabled, true);
+  assert(primaryBtn.textContent.includes('准备完成，正在重启'));
+  for (const fn of [...keyListeners]) fn({ key: 'Escape', stopPropagation() {} });
+  assert(body.querySelector('[data-antigravity-i18n-modal-root="true"]'), 'Escape must not close modal while restarting');
+
+  // 4. Force close & open non-ready modal -> click 忽略此版本 -> invokes dismissEngineUpdate & closes modal
+  assert.strictEqual(sandbox.window.__antigravityCloseUpdateModal(true), true);
+  assert.strictEqual(body.querySelector('[data-antigravity-i18n-modal-root="true"]'), null);
+  sandbox.window.__antigravityOpenUpdateModal({
+    status: 'engine_update_available',
+    currentEngineVersion: '1.0.0',
+    engineUpdate: { engineVersion: '1.2.0', ready: false, dismissed: false, notes: '' }
+  });
+  modalRoot = body.querySelector('[data-antigravity-i18n-modal-root="true"]');
+  assert.strictEqual(modalRoot.querySelector('[data-antigravity-i18n-modal-primary="true"]').textContent, '立即更新并重启');
+  modalRoot.querySelector('[data-antigravity-i18n-modal-skip="true"]')._listeners.click[0]({ stopPropagation() {} });
+  assert.deepStrictEqual(dismissCalls, ['1.2.0']);
+  assert.strictEqual(body.querySelector('[data-antigravity-i18n-modal-root="true"]'), null);
+
+  // 5. Escape & backdrop click close unlocked modal cleanly + English mode renders English modal copy
+  sandbox.window.__antigravitySetI18nEnabled(false);
+  sandbox.window.__antigravityOpenUpdateModal({
+    status: 'engine_update_available',
+    currentEngineVersion: '1.0.0',
+    engineUpdate: { engineVersion: '1.2.0', ready: true, dismissed: false, notes: 'English notes' }
+  });
+  modalRoot = body.querySelector('[data-antigravity-i18n-modal-root="true"]');
+  assert.strictEqual(modalRoot.querySelector('[data-antigravity-i18n-modal-primary="true"]').textContent, 'Restart to Update');
+  assert.strictEqual(modalRoot.querySelector('[data-antigravity-i18n-modal-pill="true"]').textContent, 'Ready');
+  assert.strictEqual(keyListeners.length, baseKeyListeners + 1, 'Open modal must register document keydown Escape listener');
+  for (const fn of [...keyListeners]) fn({ key: 'Escape', stopPropagation() {} });
+  assert.strictEqual(body.querySelector('[data-antigravity-i18n-modal-root="true"]'), null);
+  assert.strictEqual(keyListeners.length, baseKeyListeners, 'Closing modal must clean up document keydown listener');
+
+  sandbox.window.__antigravityOpenUpdateModal({ status: 'up_to_date', currentEngineVersion: '1.2.0', packVersion: '2026.12.18.093508' });
+  modalRoot = body.querySelector('[data-antigravity-i18n-modal-root="true"]');
+  modalRoot._listeners.click[0]({ target: modalRoot });
+  assert.strictEqual(body.querySelector('[data-antigravity-i18n-modal-root="true"]'), null);
+}
+
+module.exports = { runDomLifecycleVerification, runMutationConvergenceVerification, runUpdateModalAsyncVerification };

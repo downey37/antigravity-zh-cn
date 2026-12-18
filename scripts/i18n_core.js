@@ -80,9 +80,11 @@ function isAsarPatched(targetAsar = asarPath) {
       i18nBuf.includes('antigravity-i18n-titlebar-toggle') &&
       i18nBuf.includes('__antigravitySetAutoMtEnabled') &&
       i18nBuf.includes('__antigravitySetUpdateBadgeState') &&
+      i18nBuf.includes('__antigravityOpenUpdateModal') &&
       i18nBuf.includes('app-logo-menu') &&
       otaBuf.includes('installEngineUpdate') &&
-      preloadBuf.includes('i18n-ota:get-update-badge')
+      preloadBuf.includes('i18n-ota:get-update-badge') &&
+      preloadBuf.includes('i18n-ota:install-engine-update')
     );
   } catch (_) {
     return false;
@@ -754,13 +756,19 @@ function _ensureTrayLangSubscription() {
     if (!next.includes("exposeInMainWorld('electronUpdater', updaterAPI);\n    electron_1.contextBridge.exposeInMainWorld('antigravityI18nOta'")) {
       next = next.replace(
         /(electron_1\.contextBridge\.exposeInMainWorld\('electronUpdater',\s*updaterAPI\);)/,
-        `$1\n    electron_1.contextBridge.exposeInMainWorld('antigravityI18nOta', {\n        checkForUpdates: () => electron_1.ipcRenderer.invoke('i18n-ota:check-updates'),\n        getUpdateBadge: () => electron_1.ipcRenderer.invoke('i18n-ota:get-update-badge'),\n        toggleLanguage: () => electron_1.ipcRenderer.invoke('i18n-ota:toggle-language'),\n        getLanguageEnabled: () => electron_1.ipcRenderer.invoke('i18n-ota:get-language-enabled'),\n        translateDynamicText: (text) => electron_1.ipcRenderer.invoke('i18n-ota:translate-dynamic', text),\n        getAutoMtEnabled: () => electron_1.ipcRenderer.invoke('i18n-ota:get-auto-mt-enabled'),\n        toggleAutoMt: () => electron_1.ipcRenderer.invoke('i18n-ota:toggle-auto-mt'),\n    });`
+        `$1\n    electron_1.contextBridge.exposeInMainWorld('antigravityI18nOta', {\n        checkForUpdates: (opts) => electron_1.ipcRenderer.invoke('i18n-ota:check-updates', opts),\n        getUpdateBadge: () => electron_1.ipcRenderer.invoke('i18n-ota:get-update-badge'),\n        installEngineUpdate: (info) => electron_1.ipcRenderer.invoke('i18n-ota:install-engine-update', info),\n        dismissEngineUpdate: (version) => electron_1.ipcRenderer.invoke('i18n-ota:dismiss-engine-update', version),\n        toggleLanguage: () => electron_1.ipcRenderer.invoke('i18n-ota:toggle-language'),\n        getLanguageEnabled: () => electron_1.ipcRenderer.invoke('i18n-ota:get-language-enabled'),\n        translateDynamicText: (text) => electron_1.ipcRenderer.invoke('i18n-ota:translate-dynamic', text),\n        getAutoMtEnabled: () => electron_1.ipcRenderer.invoke('i18n-ota:get-auto-mt-enabled'),\n        toggleAutoMt: () => electron_1.ipcRenderer.invoke('i18n-ota:toggle-auto-mt'),\n    });`
       );
-    } else if (!next.includes("i18n-ota:get-update-badge")) {
+    } else if (!next.includes("i18n-ota:install-engine-update")) {
       next = next.replace(
-        /(checkForUpdates:\s*\(\)\s*=>\s*electron_1\.ipcRenderer\.invoke\('i18n-ota:check-updates'\),)/,
-        `$1\n        getUpdateBadge: () => electron_1.ipcRenderer.invoke('i18n-ota:get-update-badge'),`
+        /(checkForUpdates:\s*\([^)]*\)\s*=>\s*electron_1\.ipcRenderer\.invoke\('i18n-ota:check-updates'[^)]*\),)/,
+        `checkForUpdates: (opts) => electron_1.ipcRenderer.invoke('i18n-ota:check-updates', opts),\n        installEngineUpdate: (info) => electron_1.ipcRenderer.invoke('i18n-ota:install-engine-update', info),\n        dismissEngineUpdate: (version) => electron_1.ipcRenderer.invoke('i18n-ota:dismiss-engine-update', version),`
       );
+      if (!next.includes("i18n-ota:get-update-badge")) {
+        next = next.replace(
+          /(checkForUpdates:\s*\(opts\)\s*=>\s*electron_1\.ipcRenderer\.invoke\('i18n-ota:check-updates',\s*opts\),)/,
+          `$1\n        getUpdateBadge: () => electron_1.ipcRenderer.invoke('i18n-ota:get-update-badge'),`
+        );
+      }
     }
     return next;
   })) {
@@ -862,13 +870,20 @@ function spawnAutoPatcherOnUpdate(shouldRelaunch = true) {
 
   patchFile(tempDir, 'dist/ipcHandlers.js', (code) => {
     if (code.includes('function _i18nT(')) {
-      if (!code.includes('i18n-ota:get-update-badge') && code.includes('i18n-ota:check-updates')) {
-        return code.replace(
-          /(localOnly\('i18n-ota:check-updates',\s*\(\)\s*=>\s*\{[\s\S]*?\}\);)/,
+      let upgraded = code;
+      if (!upgraded.includes('i18n-ota:install-engine-update') && upgraded.includes('i18n-ota:check-updates')) {
+        upgraded = upgraded.replace(
+          /localOnly\('i18n-ota:check-updates',\s*\([^)]*\)\s*=>\s*\{[\s\S]*?\}\);/,
+          `localOnly('i18n-ota:check-updates', (_event, opts) => {\n        try {\n            return require('./i18n_ota').checkForUpdates({ manual: true, suppressDialog: Boolean(opts && opts.ui === 'modal') });\n        } catch (err) {\n            console.error('[Antigravity-i18n] IPC 检查汉化更新失败:', err);\n            return { status: 'error', error: String((err && err.message) || err) };\n        }\n    });\n    localOnly('i18n-ota:install-engine-update', (_event, info) => {\n        try {\n            return require('./i18n_ota').installEngineUpdate(info);\n        } catch (err) {\n            console.error('[Antigravity-i18n] IPC 一键更新汉化失败:', err);\n            return { status: 'error', error: String((err && err.message) || err) };\n        }\n    });\n    localOnly('i18n-ota:dismiss-engine-update', (_event, version) => {\n        try {\n            return require('./i18n_ota').dismissEngineUpdate(version);\n        } catch (_) {\n            return { hasUpdate: false, kind: '', engineUpdate: null, packUpdate: null };\n        }\n    });`
+        );
+      }
+      if (!upgraded.includes('i18n-ota:get-update-badge') && upgraded.includes('i18n-ota:check-updates')) {
+        upgraded = upgraded.replace(
+          /(localOnly\('i18n-ota:check-updates',\s*\([^)]*\)\s*=>\s*\{[\s\S]*?\}\);)/,
           `$1\n    electron_1.ipcMain.handle('i18n-ota:get-update-badge', () => {\n        try {\n            return require('./i18n_ota').getUpdateBadgeState();\n        } catch (_) {\n            return { hasUpdate: false, kind: '', engineUpdate: null, packUpdate: null };\n        }\n    });`
         );
       }
-      return code;
+      return upgraded;
     }
     let next = injectI18nTHelper(code, './i18n_ota');
     next = applyPairs(next, [
@@ -885,7 +900,7 @@ function spawnAutoPatcherOnUpdate(shouldRelaunch = true) {
     if (!next.includes('i18n-ota:check-updates')) {
       next = next.replace(
         /(localOnly\('updater:check-for-updates',\s*\(\)\s*=>\s*\{[\s\S]*?\}\);)/,
-        `$1\n    localOnly('i18n-ota:check-updates', () => {\n        try {\n            return require('./i18n_ota').checkForUpdates({ manual: true });\n        } catch (err) {\n            console.error('[Antigravity-i18n] IPC 检查汉化更新失败:', err);\n            return { status: 'error', error: String((err && err.message) || err) };\n        }\n    });\n    electron_1.ipcMain.handle('i18n-ota:get-update-badge', () => {\n        try {\n            return require('./i18n_ota').getUpdateBadgeState();\n        } catch (_) {\n            return { hasUpdate: false, kind: '', engineUpdate: null, packUpdate: null };\n        }\n    });\n    electron_1.ipcMain.handle('i18n-ota:toggle-language', () => {\n        try {\n            return { enabled: require('./i18n_ota').toggleI18nEnabled() };\n        } catch (err) {\n            console.error('[Antigravity-i18n] IPC 切换显示语言失败:', err);\n            return { enabled: true, error: String((err && err.message) || err) };\n        }\n    });\n    electron_1.ipcMain.handle('i18n-ota:get-language-enabled', () => {\n        try {\n            return { enabled: require('./i18n_ota').isI18nEnabled() };\n        } catch (_) {\n            return { enabled: true };\n        }\n    });\n    electron_1.ipcMain.handle('i18n-ota:translate-dynamic', (_event, text) => {\n        try {\n            return require('./i18n_ota').translateDynamicText(text);\n        } catch (err) {\n            return { status: 'error', translated: '', error: String((err && err.message) || err) };\n        }\n    });\n    electron_1.ipcMain.handle('i18n-ota:get-auto-mt-enabled', () => {\n        try {\n            return { enabled: require('./i18n_ota').isAutoMtEnabled() };\n        } catch (_) {\n            return { enabled: true };\n        }\n    });\n    electron_1.ipcMain.handle('i18n-ota:toggle-auto-mt', () => {\n        try {\n            return { enabled: require('./i18n_ota').toggleAutoMtEnabled() };\n        } catch (err) {\n            return { enabled: true, error: String((err && err.message) || err) };\n        }\n    });`
+        `$1\n    localOnly('i18n-ota:check-updates', (_event, opts) => {\n        try {\n            return require('./i18n_ota').checkForUpdates({ manual: true, suppressDialog: Boolean(opts && opts.ui === 'modal') });\n        } catch (err) {\n            console.error('[Antigravity-i18n] IPC 检查汉化更新失败:', err);\n            return { status: 'error', error: String((err && err.message) || err) };\n        }\n    });\n    localOnly('i18n-ota:install-engine-update', (_event, info) => {\n        try {\n            return require('./i18n_ota').installEngineUpdate(info);\n        } catch (err) {\n            console.error('[Antigravity-i18n] IPC 一键更新汉化失败:', err);\n            return { status: 'error', error: String((err && err.message) || err) };\n        }\n    });\n    localOnly('i18n-ota:dismiss-engine-update', (_event, version) => {\n        try {\n            return require('./i18n_ota').dismissEngineUpdate(version);\n        } catch (_) {\n            return { hasUpdate: false, kind: '', engineUpdate: null, packUpdate: null };\n        }\n    });\n    electron_1.ipcMain.handle('i18n-ota:get-update-badge', () => {\n        try {\n            return require('./i18n_ota').getUpdateBadgeState();\n        } catch (_) {\n            return { hasUpdate: false, kind: '', engineUpdate: null, packUpdate: null };\n        }\n    });\n    electron_1.ipcMain.handle('i18n-ota:toggle-language', () => {\n        try {\n            return { enabled: require('./i18n_ota').toggleI18nEnabled() };\n        } catch (err) {\n            console.error('[Antigravity-i18n] IPC 切换显示语言失败:', err);\n            return { enabled: true, error: String((err && err.message) || err) };\n        }\n    });\n    electron_1.ipcMain.handle('i18n-ota:get-language-enabled', () => {\n        try {\n            return { enabled: require('./i18n_ota').isI18nEnabled() };\n        } catch (_) {\n            return { enabled: true };\n        }\n    });\n    electron_1.ipcMain.handle('i18n-ota:translate-dynamic', (_event, text) => {\n        try {\n            return require('./i18n_ota').translateDynamicText(text);\n        } catch (err) {\n            return { status: 'error', translated: '', error: String((err && err.message) || err) };\n        }\n    });\n    electron_1.ipcMain.handle('i18n-ota:get-auto-mt-enabled', () => {\n        try {\n            return { enabled: require('./i18n_ota').isAutoMtEnabled() };\n        } catch (_) {\n            return { enabled: true };\n        }\n    });\n    electron_1.ipcMain.handle('i18n-ota:toggle-auto-mt', () => {\n        try {\n            return { enabled: require('./i18n_ota').toggleAutoMtEnabled() };\n        } catch (err) {\n            return { enabled: true, error: String((err && err.message) || err) };\n        }\n    });`
       );
     }
     if (!next.includes('translateContextMenuLabel')) {

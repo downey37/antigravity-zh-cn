@@ -744,6 +744,7 @@ function createOtaController(options = {}) {
     badgeSchemaVersion: 0,
     dismissedEngineVersion: '',
     availableEngineUpdate: null,
+    stagedEngineUpdate: null,
     unreadPackUpdate: null
   };
   let activePack = null;
@@ -761,6 +762,7 @@ function createOtaController(options = {}) {
   let pollTimer = null;
   let inFlightCheck = null;
   let inFlightManual = false;
+  let inFlightStage = null;
   let inFlightUpgrade = null;
   let upgradeInProgress = null;
   const trackedWebContents = new Set();
@@ -874,6 +876,18 @@ function createOtaController(options = {}) {
       }
     } else if (state.unreadPackUpdate !== null) {
       state.unreadPackUpdate = null;
+      changed = true;
+    }
+
+    if (isPlainObject(state.stagedEngineUpdate)) {
+      const sv = typeof state.stagedEngineUpdate.version === 'string' ? state.stagedEngineUpdate.version.trim() : '';
+      const sSha = typeof state.stagedEngineUpdate.sha256 === 'string' ? state.stagedEngineUpdate.sha256.trim().toLowerCase() : '';
+      if (!sv || compareSemver(sv, builtinMeta.engineVersion) <= 0 || !/^[a-f0-9]{64}$/.test(sSha)) {
+        state.stagedEngineUpdate = null;
+        changed = true;
+      }
+    } else if (state.stagedEngineUpdate !== null) {
+      state.stagedEngineUpdate = null;
       changed = true;
     }
     return changed;
@@ -1180,7 +1194,8 @@ function createOtaController(options = {}) {
           minEngineVersion: engineCandidate.minEngineVersion,
           required: Boolean(engineCandidate.required),
           releaseUrl: engineCandidate.releaseUrl,
-          notes: engineCandidate.notes
+          notes: engineCandidate.notes,
+          ready: Boolean(getStagedEngineUpdate(engineCandidate))
         }
       : null;
     const activePackUpdate = state.unreadPackUpdate
@@ -1589,15 +1604,6 @@ function createOtaController(options = {}) {
     } catch (_) {}
   }
 
-  function openReleaseUrlSafely(urlStr) {
-    const raw = String(urlStr || '').trim();
-    if (!raw || !/^https?:\/\//i.test(raw)) return Promise.resolve();
-    if (electronMod && electronMod.shell && typeof electronMod.shell.openExternal === 'function') {
-      return Promise.resolve(electronMod.shell.openExternal(raw)).catch(() => {});
-    }
-    return Promise.resolve();
-  }
-
   function buildEngineUpdateFromManifest(manifest, required) {
     return normalizeAvailableEngineUpdate({
       engineVersion: manifest && typeof manifest.engineVersion === 'string' ? manifest.engineVersion : '',
@@ -1775,26 +1781,67 @@ function createOtaController(options = {}) {
     }
   }
 
-  async function installEngineUpdate(engineInfo, opts = {}) {
-    if (inFlightUpgrade) {
-      return inFlightUpgrade;
+  function getStagedEngineUpdate(engineInfo) {
+    const info = normalizeAvailableEngineUpdate(engineInfo || state.availableEngineUpdate);
+    const asset = resolvePortableAssetUrls(info);
+    if (!info || !asset) return null;
+    if (!isPlainObject(state.stagedEngineUpdate)) return null;
+    const stagedVer = typeof state.stagedEngineUpdate.version === 'string' ? state.stagedEngineUpdate.version.trim() : '';
+    const stagedSha = typeof state.stagedEngineUpdate.sha256 === 'string' ? state.stagedEngineUpdate.sha256.trim().toLowerCase() : '';
+    if (!stagedVer || stagedVer !== asset.version || !/^[a-f0-9]{64}$/.test(stagedSha)) {
+      return null;
     }
-    const work = (async () => {
-      const info = normalizeAvailableEngineUpdate(engineInfo || state.availableEngineUpdate);
-      const asset = resolvePortableAssetUrls(info);
-      if (!info || !asset) {
-        return { status: 'error', error: 'Invalid engine update metadata' };
-      }
-      if (!isSafeUpgradeUrl(asset.zipUrl, allowInsecureUpgradeUrls)) {
-        return { status: 'error', version: asset.version, error: `Refused insecure download URL: ${asset.zipUrl}` };
-      }
-      if (!asset.expectedSha && !isSafeUpgradeUrl(asset.shaUrl, allowInsecureUpgradeUrls)) {
-        return { status: 'error', version: asset.version, error: `Refused insecure SHA-256 URL: ${asset.shaUrl}` };
-      }
+    if (asset.expectedSha && stagedSha !== asset.expectedSha) {
+      return null;
+    }
+    const finalRuntimeDir = path.join(patchRuntimeRoot, `v${stagedVer}`);
+    if (!fs.existsSync(finalRuntimeDir)) return null;
+    try {
+      const checked = resolveExtractedPortableRoot(finalRuntimeDir, stagedVer);
+      return {
+        version: checked.version,
+        runtimeDir: checked.rootDir,
+        sha256: stagedSha
+      };
+    } catch (_) {
+      return null;
+    }
+  }
 
+  async function stageEngineUpdate(engineInfo, opts = {}) {
+    const background = Boolean(opts && opts.background);
+    const info = normalizeAvailableEngineUpdate(engineInfo || state.availableEngineUpdate);
+    const asset = resolvePortableAssetUrls(info);
+    if (!info || !asset) {
+      return { status: 'error', error: 'Invalid engine update metadata' };
+    }
+    const existing = getStagedEngineUpdate(info);
+    if (existing) {
+      return { status: 'staged', ...existing, cached: true };
+    }
+    if (inFlightStage) {
+      if (inFlightStage.version === asset.version) {
+        return inFlightStage.promise;
+      }
+      try { await inFlightStage.promise; } catch (_) {}
+      const rechecked = getStagedEngineUpdate(info);
+      if (rechecked) {
+        return { status: 'staged', ...rechecked, cached: true };
+      }
+    }
+    if (!isSafeUpgradeUrl(asset.zipUrl, allowInsecureUpgradeUrls)) {
+      return { status: 'error', version: asset.version, error: `Refused insecure download URL: ${asset.zipUrl}` };
+    }
+    if (!asset.expectedSha && !isSafeUpgradeUrl(asset.shaUrl, allowInsecureUpgradeUrls)) {
+      return { status: 'error', version: asset.version, error: `Refused insecure SHA-256 URL: ${asset.shaUrl}` };
+    }
+
+    const work = (async () => {
       const stagingDir = path.join(patchRuntimeRoot, `.staging-${asset.version}-${process.pid}-${Date.now()}`);
-      upgradeInProgress = { version: asset.version, stage: 'downloading' };
-      broadcastUpdateBadgeState(true);
+      if (!background) {
+        upgradeInProgress = { version: asset.version, stage: 'downloading' };
+        broadcastUpdateBadgeState(true);
+      }
 
       try {
         let expectedSha = asset.expectedSha;
@@ -1802,8 +1849,8 @@ function createOtaController(options = {}) {
           const shaRes = await fetchText(asset.shaUrl, {});
           if (shaRes.status === 404) {
             throw new Error(t(
-              `v${asset.version} 便携包尚未上传完成，请稍后重试或前往下载页面。`,
-              `Portable archive for v${asset.version} is not available yet (HTTP 404). Please retry later or download manually.`
+              `v${asset.version} 更新包仍在构建发布中（HTTP 404），请稍候 1 分钟后重试。`,
+              `Update archive for v${asset.version} is not published yet (HTTP 404). Please retry in a moment.`
             ));
           }
           if (shaRes.status < 200 || shaRes.status >= 300) {
@@ -1818,21 +1865,25 @@ function createOtaController(options = {}) {
         const zipRes = await fetchBuffer(asset.zipUrl, {}, { timeoutMs: upgradeTimeoutMs, maxBytes: MAX_PORTABLE_ZIP_BYTES });
         if (zipRes.status === 404) {
           throw new Error(t(
-            `v${asset.version} 便携包尚未上传完成，请稍后重试或前往下载页面。`,
-            `Portable archive for v${asset.version} is not available yet (HTTP 404). Please retry later or download manually.`
+            `v${asset.version} 更新包仍在构建发布中（HTTP 404），请稍候 1 分钟后重试。`,
+            `Update archive for v${asset.version} is not published yet (HTTP 404). Please retry in a moment.`
           ));
         }
         if (zipRes.status < 200 || zipRes.status >= 300 || !Buffer.isBuffer(zipRes.buffer)) {
           throw new Error(`HTTP ${zipRes.status} while downloading ${asset.zipName}`);
         }
 
-        upgradeInProgress = { version: asset.version, stage: 'verifying' };
+        if (!background) {
+          upgradeInProgress = { version: asset.version, stage: 'verifying' };
+        }
         const actualSha = crypto.createHash('sha256').update(zipRes.buffer).digest('hex');
         if (actualSha !== expectedSha) {
           throw new Error(`SHA-256 mismatch (expected ${expectedSha.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
         }
 
-        upgradeInProgress = { version: asset.version, stage: 'extracting' };
+        if (!background) {
+          upgradeInProgress = { version: asset.version, stage: 'extracting' };
+        }
         extractZipSafely(zipRes.buffer, stagingDir);
         const { rootDir: extractedRoot, version: verifiedVer } = resolveExtractedPortableRoot(stagingDir, asset.version);
 
@@ -1848,8 +1899,61 @@ function createOtaController(options = {}) {
           try { fs.rmSync(stagingDir, { recursive: true, force: true }); } catch (_) {}
         }
 
-        const watcherScript = path.join(finalRuntimeDir, 'scripts', 'auto_patch_on_update.js');
-        const watcherArgs = ['--apply-upgrade', '--watch-after-quit', String(process.pid), '--cache-dir', cacheDir];
+        state.stagedEngineUpdate = {
+          version: verifiedVer,
+          sha256: expectedSha,
+          stagedAt: new Date().toISOString()
+        };
+        saveStateSync();
+        broadcastUpdateBadgeState(true);
+
+        return {
+          status: 'staged',
+          version: verifiedVer,
+          runtimeDir: finalRuntimeDir,
+          sha256: expectedSha,
+          cached: false
+        };
+      } catch (err) {
+        try {
+          if (fs.existsSync(stagingDir)) fs.rmSync(stagingDir, { recursive: true, force: true });
+        } catch (_) {}
+        if (!background) {
+          upgradeInProgress = null;
+          broadcastUpdateBadgeState(true);
+        }
+        return {
+          status: 'error',
+          version: asset.version,
+          error: err && err.message ? err.message : String(err)
+        };
+      }
+    })().finally(() => {
+      inFlightStage = null;
+    });
+
+    inFlightStage = { version: asset.version, promise: work };
+    return work;
+  }
+
+  async function installEngineUpdate(engineInfo, opts = {}) {
+    if (inFlightUpgrade) {
+      return inFlightUpgrade;
+    }
+    const work = (async () => {
+      const staged = await stageEngineUpdate(engineInfo, { background: false });
+      if (!staged || staged.status !== 'staged') {
+        upgradeInProgress = null;
+        broadcastUpdateBadgeState(true);
+        return staged || { status: 'error', error: 'Failed to prepare engine update' };
+      }
+
+      const finalRuntimeDir = staged.runtimeDir;
+      const verifiedVer = staged.version;
+      const watcherScript = path.join(finalRuntimeDir, 'scripts', 'auto_patch_on_update.js');
+      const watcherArgs = ['--apply-upgrade', '--watch-after-quit', String(process.pid), '--cache-dir', cacheDir];
+
+      try {
         atomicWriteFileSync(
           upgradeStatusPath,
           JSON.stringify({
@@ -1862,6 +1966,7 @@ function createOtaController(options = {}) {
         );
 
         upgradeInProgress = { version: verifiedVer, stage: 'restarting' };
+        broadcastUpdateBadgeState(true);
         await spawnDetachedUpgradeWatcher(watcherScript, watcherArgs);
 
         if (!opts.skipQuit) {
@@ -1871,12 +1976,10 @@ function createOtaController(options = {}) {
           status: 'restarting',
           version: verifiedVer,
           runtimeDir: finalRuntimeDir,
-          sha256: expectedSha
+          sha256: staged.sha256,
+          fromStagedCache: Boolean(staged.cached)
         };
       } catch (err) {
-        try {
-          if (fs.existsSync(stagingDir)) fs.rmSync(stagingDir, { recursive: true, force: true });
-        } catch (_) {}
         try {
           if (fs.existsSync(upgradeStatusPath)) {
             const cur = JSON.parse(fs.readFileSync(upgradeStatusPath, 'utf8'));
@@ -1887,7 +1990,7 @@ function createOtaController(options = {}) {
         broadcastUpdateBadgeState(true);
         return {
           status: 'error',
-          version: asset.version,
+          version: verifiedVer,
           error: err && err.message ? err.message : String(err)
         };
       }
@@ -1903,6 +2006,30 @@ function createOtaController(options = {}) {
     return work;
   }
 
+  async function runInAppUpgradeWithRetryDialog(showBox, dlgTitle, info, displayVer) {
+    let upgRes = await installEngineUpdate(info);
+    while (upgRes && upgRes.status !== 'restarting') {
+      const failResp = await showBox({
+        type: 'warning',
+        title: dlgTitle,
+        message: t('自动更新汉化补丁失败', 'Automatic i18n Patch Update Failed'),
+        detail: t(
+          `下载或校验 v${displayVer} 失败，当前汉化不受影响。\n\n错误详情：${upgRes.error || '未知错误'}`,
+          `Failed to download or verify v${displayVer}. Your current localization is unaffected.\n\nDetails: ${upgRes.error || 'Unknown error'}`
+        ),
+        buttons: [t('重试', 'Retry'), t('关闭', 'Close')],
+        defaultId: 0,
+        cancelId: 1
+      });
+      if (failResp && failResp.response === 0) {
+        upgRes = await installEngineUpdate(info);
+        continue;
+      }
+      break;
+    }
+    return upgRes;
+  }
+
   async function showEngineUpdateBox(showBox, dlgTitle, info, opts = {}) {
     const targetVer = getEngineUpdateTargetVersion(info);
     const displayVer = info.engineVersion || info.minEngineVersion || targetVer;
@@ -1911,7 +2038,7 @@ function createOtaController(options = {}) {
     const alreadyDismissed = isEngineUpdateDismissed(info);
     const syncedPack = opts.syncedPack || null;
     const offlineCached = Boolean(opts.offlineCached);
-    const canAutoInstall = Boolean(resolvePortableAssetUrls(info));
+    const isStagedReady = Boolean(getStagedEngineUpdate(info));
 
     const notesLine = info.notes
       ? t(`\n更新说明：${info.notes}`, `\nRelease notes: ${info.notes}`)
@@ -1929,38 +2056,47 @@ function createOtaController(options = {}) {
         )
       : '';
 
-    const message = isRequired
+    const message = isStagedReady
       ? t(
-          `发现新版汉化引擎 (v${displayVer})`,
-          `New i18n Engine Available (v${displayVer})`
+          `新版汉化补丁 (v${displayVer}) 已下载就绪`,
+          `i18n Patch (v${displayVer}) Ready to Install`
         )
-      : syncedPack
+      : isRequired
         ? t(
-            `已同步最新汉化词库，同时发现新版汉化补丁 (v${displayVer})`,
-            `Dictionary Updated & New i18n Patch Available (v${displayVer})`
+            `发现新版汉化引擎 (v${displayVer})`,
+            `New i18n Engine Available (v${displayVer})`
+          )
+        : syncedPack
+          ? t(
+              `已同步最新汉化词库，同时发现新版汉化补丁 (v${displayVer})`,
+              `Dictionary Updated & New i18n Patch Available (v${displayVer})`
+            )
+          : t(
+              `发现新版汉化补丁 (v${displayVer})`,
+              `New i18n Patch Available (v${displayVer})`
+            );
+
+    const baseDetail = isStagedReady
+      ? t(
+          `当前版本：v${builtinMeta.engineVersion} → 最新版本：v${displayVer}\n更新包已完成后台下载与 SHA-256 校验，点击“立即重启并更新”即可自动完成安装并重开客户端。`,
+          `Current: v${builtinMeta.engineVersion} → Latest: v${displayVer}\nThe update has been downloaded and SHA-256 verified. Click "Restart to Update" to apply it automatically.`
+        )
+      : isRequired
+        ? t(
+            `最新云端词库需要汉化引擎 v${minVer} 及以上（当前本地版本为 v${builtinMeta.engineVersion}）。\n点击“立即更新并重启”将在应用内自动下载校验并重启完成升级；在此之前本地现有汉化不受影响。`,
+            `The latest Cloud OTA pack requires i18n engine v${minVer}+ (current: v${builtinMeta.engineVersion}).\nClick "Update & Restart" to download, verify, and apply automatically; your current localization remains active in the meantime.`
           )
         : t(
-            `发现新版汉化补丁 (v${displayVer})`,
-            `New i18n Patch Available (v${displayVer})`
+            `当前汉化补丁版本：v${builtinMeta.engineVersion}\n最新汉化补丁版本：v${displayVer}\n点击“立即更新并重启”将在应用内自动下载、校验并重启完成升级。`,
+            `Current i18n patch: v${builtinMeta.engineVersion}\nLatest i18n patch: v${displayVer}\nClick "Update & Restart" to download, verify, and apply automatically inside the app.`
           );
 
-    const baseDetail = isRequired
-      ? t(
-          `最新云端词库需要汉化引擎 v${minVer} 及以上（当前本地版本为 v${builtinMeta.engineVersion}）。\n点击“立即更新并重启”将自动下载校验并完成升级；在此之前本地现有汉化不受影响。`,
-          `The latest Cloud OTA pack requires i18n engine v${minVer}+ (current: v${builtinMeta.engineVersion}).\nClick "Update & Restart" to download, verify, and apply automatically; your current localization remains active in the meantime.`
-        )
-      : t(
-          `当前汉化补丁版本：v${builtinMeta.engineVersion}\n最新汉化补丁版本：v${displayVer}\n点击“立即更新并重启”可自动下载校验并完成升级，无需手动解压脚本。`,
-          `Current i18n patch: v${builtinMeta.engineVersion}\nLatest i18n patch: v${displayVer}\nClick "Update & Restart" to download, verify, and apply automatically.`
-        );
-
-    const buttons = canAutoInstall
-      ? (alreadyDismissed
-        ? [t('立即更新并重启', 'Update & Restart'), t('前往下载页面', 'Download Manually'), t('关闭', 'Close')]
-        : [t('立即更新并重启', 'Update & Restart'), t('前往下载页面', 'Download Manually'), t('忽略此版本', 'Skip This Version'), t('稍后再说', 'Later')])
-      : (alreadyDismissed
-        ? [t('前往下载更新', 'Download Update'), t('关闭', 'Close')]
-        : [t('前往下载更新', 'Download Update'), t('忽略此版本', 'Skip This Version'), t('稍后再说', 'Later')]);
+    const primaryBtn = isStagedReady
+      ? t('立即重启并更新', 'Restart to Update')
+      : t('立即更新并重启', 'Update & Restart');
+    const buttons = alreadyDismissed
+      ? [primaryBtn, t('关闭', 'Close')]
+      : [primaryBtn, t('忽略此版本', 'Skip This Version'), t('稍后再说', 'Later')];
 
     const resp = await showBox({
       type: 'info',
@@ -1972,38 +2108,65 @@ function createOtaController(options = {}) {
       cancelId: buttons.length - 1
     });
     if (!resp) return;
-    if (canAutoInstall) {
-      if (resp.response === 0) {
-        const upgRes = await installEngineUpdate(info);
-        if (upgRes && upgRes.status !== 'restarting') {
-          const failResp = await showBox({
-            type: 'warning',
-            title: dlgTitle,
-            message: t('自动更新汉化补丁失败', 'Automatic i18n Patch Update Failed'),
-            detail: t(
-              `自动下载或校验 v${displayVer} 失败，当前汉化不受影响。\n\n错误详情：${upgRes.error || '未知错误'}`,
-              `Failed to download or verify v${displayVer}. Your current localization is unaffected.\n\nDetails: ${upgRes.error || 'Unknown error'}`
-            ),
-            buttons: [t('前往下载页面', 'Open Download Page'), t('确定', 'OK')],
-            defaultId: 0,
-            cancelId: 1
-          });
-          if (failResp && failResp.response === 0) {
-            await openReleaseUrlSafely(info.releaseUrl);
-          }
-        }
-      } else if (resp.response === 1) {
-        await openReleaseUrlSafely(info.releaseUrl);
-      } else if (!alreadyDismissed && resp.response === 2 && targetVer) {
-        dismissEngineUpdate(targetVer);
-      }
-      return;
-    }
     if (resp.response === 0) {
-      await openReleaseUrlSafely(info.releaseUrl);
+      await runInAppUpgradeWithRetryDialog(showBox, dlgTitle, info, displayVer);
     } else if (!alreadyDismissed && resp.response === 1 && targetVer) {
       dismissEngineUpdate(targetVer);
     }
+  }
+
+  function enrichUpdateResultForUi(res) {
+    if (!res || typeof res !== 'object') return res;
+    const out = {
+      ...res,
+      currentEngineVersion: builtinMeta.engineVersion,
+      packVersion: res.packVersion || getActiveVersion()
+    };
+    if (out.engineUpdate && typeof out.engineUpdate === 'object') {
+      out.engineUpdate = {
+        ...out.engineUpdate,
+        ready: Boolean(getStagedEngineUpdate(out.engineUpdate)),
+        dismissed: isEngineUpdateDismissed(out.engineUpdate)
+      };
+    }
+    return out;
+  }
+
+  async function tryOpenInAppModal(result) {
+    const payload = enrichUpdateResultForUi(result);
+    const candidates = [];
+    if (electronMod && electronMod.BrowserWindow && typeof electronMod.BrowserWindow.getFocusedWindow === 'function') {
+      const fw = electronMod.BrowserWindow.getFocusedWindow();
+      if (fw && fw.webContents && trackedWebContents.has(fw.webContents)) {
+        candidates.push(fw.webContents);
+      }
+    }
+    for (const wc of trackedWebContents) {
+      if (!candidates.includes(wc)) candidates.push(wc);
+    }
+    const script = `typeof window.__antigravityOpenUpdateModal === 'function' ? Boolean(window.__antigravityOpenUpdateModal(${JSON.stringify(payload)})) : false`;
+    for (let i = 0; i < candidates.length; i++) {
+      const wc = candidates[i];
+      if (!wc || (typeof wc.isDestroyed === 'function' && wc.isDestroyed())) {
+        trackedWebContents.delete(wc);
+        continue;
+      }
+      if (typeof wc.executeJavaScript !== 'function') continue;
+      try {
+        const opened = await Promise.resolve(wc.executeJavaScript(script));
+        if (opened === true) {
+          try {
+            if (electronMod && electronMod.BrowserWindow && typeof electronMod.BrowserWindow.fromWebContents === 'function') {
+              const win = electronMod.BrowserWindow.fromWebContents(wc);
+              if (win && typeof win.show === 'function') win.show();
+              if (win && typeof win.focus === 'function') win.focus();
+            }
+          } catch (_) {}
+          return true;
+        }
+      } catch (_) {}
+    }
+    return false;
   }
 
   async function showManualDialog(result) {
@@ -2011,6 +2174,9 @@ function createOtaController(options = {}) {
     const okBtn = t('确定', 'OK');
     if (options.onManualDialog) {
       try { await options.onManualDialog(result, { title: dlgTitle, okBtn }); } catch (_) {}
+    }
+    if (await tryOpenInAppModal(result)) {
+      return;
     }
     if (!electronMod || !electronMod.dialog || typeof electronMod.dialog.showMessageBox !== 'function') return;
     const focusedWin = electronMod.BrowserWindow && typeof electronMod.BrowserWindow.getFocusedWindow === 'function'
@@ -2133,12 +2299,18 @@ function createOtaController(options = {}) {
 
   async function runCheckInternal(opts = {}) {
     const manual = Boolean(opts.manual);
+    const suppressDialog = Boolean(opts.suppressDialog);
+    const finish = async (rawRes) => {
+      const enriched = enrichUpdateResultForUi(rawRes);
+      if (manual && !suppressDialog) {
+        await showManualDialog(enriched);
+      }
+      return enriched;
+    };
     loadCachedPackSync();
 
     if (isOtaDisabled()) {
-      const res = { status: 'disabled', packVersion: getActiveVersion() };
-      if (manual) await showManualDialog(res);
-      return res;
+      return finish({ status: 'disabled', packVersion: getActiveVersion() });
     }
 
     const baseUrls = resolveBaseUrls();
@@ -2186,8 +2358,7 @@ function createOtaController(options = {}) {
           } else {
             res = { status: 'up_to_date', source: baseUrl, packVersion: getActiveVersion() };
           }
-          if (manual) await showManualDialog(res);
-          return res;
+          return finish(res);
         }
         if (mRes.status < 200 || mRes.status >= 300) {
           throw new Error(`HTTP ${mRes.status} for manifest`);
@@ -2225,12 +2396,10 @@ function createOtaController(options = {}) {
             packVersion: getActiveVersion(),
             ...(consumedPack ? { autoSyncedPack: consumedPack } : {})
           };
-          if (manual) {
-            await showManualDialog(res);
-          } else {
+          if (!manual) {
             notifyEngineUpgradeBackground(manifest);
           }
-          return res;
+          return finish(res);
         }
 
         const optionalEngineUpdate = hasOptionalEngineUpdate
@@ -2269,8 +2438,7 @@ function createOtaController(options = {}) {
           } else {
             res = { status: 'up_to_date', source: baseUrl, packVersion: getActiveVersion(), manifest };
           }
-          if (manual) await showManualDialog(res);
-          return res;
+          return finish(res);
         }
 
         const expectedSha = String(manifest.sha256 || '').trim().toLowerCase();
@@ -2332,8 +2500,7 @@ function createOtaController(options = {}) {
           manifest,
           ...(optionalEngineUpdate ? { engineUpdate: optionalEngineUpdate } : {})
         };
-        if (manual) await showManualDialog(res);
-        return res;
+        return finish(res);
       } catch (err) {
         errors.push(`${baseUrl}: ${err && err.message ? err.message : String(err)}`);
       }
@@ -2367,25 +2534,23 @@ function createOtaController(options = {}) {
               offlineCached: true,
               error: errors.join('; ')
             };
-        await showManualDialog(fallbackRes);
-        return fallbackRes;
+        return finish(fallbackRes);
       }
     }
 
-    const res = {
+    return finish({
       status: 'error',
       packVersion: getActiveVersion(),
       error: errors.join('; ')
-    };
-    if (manual) await showManualDialog(res);
-    return res;
+    });
   }
 
   function checkForUpdates(opts = {}) {
     const manual = Boolean(opts && opts.manual);
+    const suppressDialog = Boolean(opts && opts.suppressDialog);
     if (upgradeInProgress) {
-      const res = { status: 'upgrading', version: upgradeInProgress.version, packVersion: getActiveVersion() };
-      if (manual) {
+      const res = enrichUpdateResultForUi({ status: 'upgrading', version: upgradeInProgress.version, packVersion: getActiveVersion() });
+      if (manual && !suppressDialog) {
         return showManualDialog(res).then(() => res);
       }
       return Promise.resolve(res);
@@ -2404,6 +2569,8 @@ function createOtaController(options = {}) {
               dialogRes = { ...dialogRes, autoSyncedPack: consumed };
             }
           }
+          dialogRes = enrichUpdateResultForUi(dialogRes);
+          if (suppressDialog) return dialogRes;
           return showManualDialog(dialogRes).then(() => dialogRes);
         }).finally(() => {
           inFlightManual = false;
@@ -2419,6 +2586,22 @@ function createOtaController(options = {}) {
     return inFlightCheck;
   }
 
+  function runBackgroundCycle() {
+    return checkForUpdates({ manual: false })
+      .then((res) => {
+        if (
+          res &&
+          (res.status === 'engine_update_available' || res.status === 'engine_upgrade_required' || res.engineUpdate) &&
+          res.engineUpdate &&
+          !isEngineUpdateDismissed(res.engineUpdate)
+        ) {
+          return stageEngineUpdate(res.engineUpdate, { background: true }).catch(() => {});
+        }
+        return undefined;
+      })
+      .catch(() => {});
+  }
+
   function startBackgroundSync() {
     loadCachedPackSync();
     consumePreviousUpgradeStatus();
@@ -2426,12 +2609,12 @@ function createOtaController(options = {}) {
     backgroundStarted = true;
     initialTimer = setTimeout(() => {
       initialTimer = null;
-      checkForUpdates({ manual: false }).catch(() => {});
+      runBackgroundCycle();
     }, initialDelayMs);
     if (initialTimer && typeof initialTimer.unref === 'function') initialTimer.unref();
 
     pollTimer = setInterval(() => {
-      checkForUpdates({ manual: false }).catch(() => {});
+      runBackgroundCycle();
     }, pollIntervalMs);
     if (pollTimer && typeof pollTimer.unref === 'function') pollTimer.unref();
   }
@@ -2477,6 +2660,8 @@ function createOtaController(options = {}) {
     onUpdateBadgeChange,
     dismissEngineUpdate,
     clearUnreadPackUpdate,
+    getStagedEngineUpdate,
+    stageEngineUpdate,
     installEngineUpdate,
     consumePreviousUpgradeStatus,
     getInitialStateScript,
@@ -2531,6 +2716,8 @@ module.exports = {
   onUpdateBadgeChange: (fn) => getDefaultController().onUpdateBadgeChange(fn),
   dismissEngineUpdate: (version) => getDefaultController().dismissEngineUpdate(version),
   clearUnreadPackUpdate: () => getDefaultController().clearUnreadPackUpdate(),
+  getStagedEngineUpdate: (info) => getDefaultController().getStagedEngineUpdate(info),
+  stageEngineUpdate: (info, opts) => getDefaultController().stageEngineUpdate(info, opts),
   installEngineUpdate: (info, opts) => getDefaultController().installEngineUpdate(info, opts),
   consumePreviousUpgradeStatus: () => getDefaultController().consumePreviousUpgradeStatus(),
   getInitialStateScript: () => getDefaultController().getInitialStateScript(),

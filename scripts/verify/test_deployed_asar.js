@@ -34,7 +34,8 @@ function verifyDeployedAsar({ deployedAsar, projectRoot }) {
     assert(ipcCode.includes('translateNativeNotificationText'), 'ipcHandlers.js must include translateNativeNotificationText');
     assert(ipcCode.includes('translateContextMenuLabel'), 'ipcHandlers.js must include translateContextMenuLabel');
     assert(ipcCode.includes('getNativeContextDict'), 'ipcHandlers.js must integrate OTA getNativeContextDict');
-    assert(ipcCode.includes('i18n-ota:check-updates'), 'ipcHandlers.js must register i18n-ota:check-updates IPC handler');
+    assert(ipcCode.includes('i18n-ota:check-updates') && ipcCode.includes('suppressDialog'), 'ipcHandlers.js must register i18n-ota:check-updates IPC handler with suppressDialog support');
+    assert(ipcCode.includes('i18n-ota:install-engine-update') && ipcCode.includes('i18n-ota:dismiss-engine-update'), 'ipcHandlers.js must register i18n-ota:install-engine-update and i18n-ota:dismiss-engine-update IPC handlers');
     assert(ipcCode.includes("ipcMain.handle('i18n-ota:get-update-badge'"), 'ipcHandlers.js must register i18n-ota:get-update-badge IPC handler');
     assert(ipcCode.includes("ipcMain.handle('i18n-ota:toggle-language'") && ipcCode.includes("ipcMain.handle('i18n-ota:get-language-enabled'"), 'ipcHandlers.js must register language toggle IPC handlers via ipcMain.handle');
     assert(ipcCode.includes("ipcMain.handle('i18n-ota:translate-dynamic'") && ipcCode.includes("ipcMain.handle('i18n-ota:get-auto-mt-enabled'") && ipcCode.includes("ipcMain.handle('i18n-ota:toggle-auto-mt'"), 'ipcHandlers.js must register dynamic auto-MT IPC handlers via ipcMain.handle');
@@ -43,6 +44,10 @@ function verifyDeployedAsar({ deployedAsar, projectRoot }) {
     assert(
       (preloadCode.match(/exposeInMainWorld\('antigravityI18nOta'/g) || []).length === 2 &&
       preloadCode.includes('i18n-ota:check-updates') &&
+      preloadCode.includes('installEngineUpdate') &&
+      preloadCode.includes('i18n-ota:install-engine-update') &&
+      preloadCode.includes('dismissEngineUpdate') &&
+      preloadCode.includes('i18n-ota:dismiss-engine-update') &&
       preloadCode.includes('getUpdateBadge') &&
       preloadCode.includes('i18n-ota:get-update-badge') &&
       preloadCode.includes('toggleLanguage') &&
@@ -50,7 +55,7 @@ function verifyDeployedAsar({ deployedAsar, projectRoot }) {
       preloadCode.includes('translateDynamicText') &&
       preloadCode.includes('getAutoMtEnabled') &&
       preloadCode.includes('toggleAutoMt'),
-      'preload.js must expose antigravityI18nOta (including update badge & auto-MT IPC) in both remote and local window branches'
+      'preload.js must expose antigravityI18nOta (including in-app update modal, update badge & auto-MT IPC) in both remote and local window branches'
     );
     const mainCode = asar.extractFile(deployedAsar, path.join('dist', 'main.js')).toString('utf8');
     assert(mainCode.includes('antigravity-i18n-check-update') && mainCode.includes('antigravity-i18n-toggle-lang') && mainCode.includes('function _i18nT(') && mainCode.includes('切换为英文原文'), 'main.js must add OTA check, language toggle, and _i18nT');
@@ -61,9 +66,17 @@ function verifyDeployedAsar({ deployedAsar, projectRoot }) {
     assert(asar.statFile(deployedAsar, path.join('dist', 'i18n_ota.js')), 'app.asar must include dist/i18n_ota.js');
     const otaCode = asar.extractFile(deployedAsar, path.join('dist', 'i18n_ota.js')).toString('utf8');
     assert(
-      otaCode.includes('installEngineUpdate') && otaCode.includes('extractZipSafely') && otaCode.includes('consumePreviousUpgradeStatus'),
-      'dist/i18n_ota.js must include in-app self-update engine (installEngineUpdate, extractZipSafely, consumePreviousUpgradeStatus)'
+      otaCode.includes('installEngineUpdate') &&
+      otaCode.includes('stageEngineUpdate') &&
+      otaCode.includes('getStagedEngineUpdate') &&
+      otaCode.includes('tryOpenInAppModal') &&
+      otaCode.includes('extractZipSafely') &&
+      otaCode.includes('consumePreviousUpgradeStatus') &&
+      !otaCode.includes('前往下载页面') &&
+      !otaCode.includes('前往下载更新'),
+      'dist/i18n_ota.js must include background pre-staging, in-app modal hook, self-update engine, and zero browser download redirect buttons'
     );
+    assert(i18nCode.includes('__antigravityOpenUpdateModal'), 'dist/i18n.js must expose Antigravity-native in-app update modal');
     assert(asar.statFile(deployedAsar, path.join('dist', 'i18n_meta.json')), 'app.asar must include dist/i18n_meta.json');
     const embeddedMeta = JSON.parse(asar.extractFile(deployedAsar, path.join('dist', 'i18n_meta.json')).toString('utf8'));
     assert.strictEqual(embeddedMeta.schemaVersion, 1, 'dist/i18n_meta.json must have schemaVersion 1');

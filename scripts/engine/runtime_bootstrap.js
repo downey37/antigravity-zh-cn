@@ -41,6 +41,7 @@ function antigravityI18nBootstrap(
           engineVersion: typeof raw.engineUpdate.engineVersion === 'string' ? raw.engineUpdate.engineVersion : '',
           minEngineVersion: typeof raw.engineUpdate.minEngineVersion === 'string' ? raw.engineUpdate.minEngineVersion : '',
           required: Boolean(raw.engineUpdate.required),
+          ready: Boolean(raw.engineUpdate.ready),
           releaseUrl: typeof raw.engineUpdate.releaseUrl === 'string' ? raw.engineUpdate.releaseUrl : '',
           notes: typeof raw.engineUpdate.notes === 'string' ? raw.engineUpdate.notes : ''
         }
@@ -906,7 +907,7 @@ function antigravityI18nBootstrap(
   }
 
   const INJECTED_I18N_SELECTOR =
-    '[data-antigravity-i18n-titlebar-toggle-wrap="true"], [data-antigravity-i18n-titlebar-toggle="true"], [data-antigravity-i18n-titlebar-style="true"], [data-antigravity-i18n-ota-item="true"], [data-antigravity-i18n-update-dot="true"]';
+    '[data-antigravity-i18n-titlebar-toggle-wrap="true"], [data-antigravity-i18n-titlebar-toggle="true"], [data-antigravity-i18n-titlebar-style="true"], [data-antigravity-i18n-ota-item="true"], [data-antigravity-i18n-update-dot="true"], [data-antigravity-i18n-modal-root="true"]';
 
   function isInjectedI18nControl(node) {
     if (!node) return false;
@@ -1417,7 +1418,49 @@ function antigravityI18nBootstrap(
     '[data-antigravity-i18n-ota-item="true"][data-antigravity-i18n-update-badge="true"]{display:flex;align-items:center;}',
     '[data-antigravity-i18n-ota-item="true"] [data-antigravity-i18n-update-dot="true"]{display:none;width:6px;height:6px;margin-left:auto;margin-right:3px;flex-shrink:0;border-radius:9999px;background:var(--primary,var(--accent,#2F71E3));box-shadow:0 0 0 2px color-mix(in srgb,var(--primary,var(--accent,#2F71E3)) 22%,transparent);pointer-events:none;}',
     '[data-antigravity-i18n-ota-item="true"][data-antigravity-i18n-update-badge="true"] [data-antigravity-i18n-update-dot="true"]{display:inline-block;animation:ag-i18n-badge-pop 240ms cubic-bezier(0.34,1.56,0.64,1);}',
-    '@media (prefers-reduced-motion:reduce){[data-antigravity-i18n-pill-thumb="true"],[data-antigravity-i18n-pill-thumb-fill="true"],[data-antigravity-i18n-pill-zh="true"],[data-antigravity-i18n-pill-en="true"],[data-testid="app-logo-menu-trigger"][data-antigravity-i18n-update-badge="true"]::after,[data-testid="title-menu-bar"] [data-testid="title-menu-bar-item"][data-antigravity-i18n-update-badge="true"]::after,[data-antigravity-i18n-update-dot="true"]{transition:none!important;animation:none!important;}}'
+    '@keyframes ag-i18n-modal-fade{0%{opacity:0;}100%{opacity:1;}}',
+    '@keyframes ag-i18n-modal-in{0%{opacity:0;transform:translate3d(0,8px,0) scale(0.97);}100%{opacity:1;transform:translate3d(0,0,0) scale(1);}}',
+    '@keyframes ag-i18n-spin{0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}',
+    '[data-antigravity-i18n-modal-root="true"]{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(10,10,14,0.36);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);-webkit-app-region:no-drag;animation:ag-i18n-modal-fade 160ms ease;}',
+    '.dark [data-antigravity-i18n-modal-root="true"]{background:rgba(0,0,0,0.58);}',
+    '[data-antigravity-i18n-modal-card="true"]{width:min(444px,calc(100vw - 32px));max-height:calc(100vh - 48px);box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;border-radius:14px;background:var(--card,var(--background,#ffffff));color:var(--foreground,#111114);border:1px solid var(--border,var(--card-border,rgba(10,10,12,0.10)));box-shadow:0 22px 54px rgba(10,10,14,0.18),0 4px 14px rgba(10,10,14,0.08);font-family:inherit;outline:none;animation:ag-i18n-modal-in 200ms cubic-bezier(0.22,1,0.36,1);}',
+    '.dark [data-antigravity-i18n-modal-card="true"]{background:var(--card,var(--onyx-raised,#17171c));border-color:var(--border,var(--card-border,rgba(255,255,255,0.09)));box-shadow:0 26px 68px rgba(0,0,0,0.62),0 0 0 1px rgba(255,255,255,0.04);}',
+    '[data-antigravity-i18n-modal-head="true"]{display:flex;align-items:flex-start;gap:12px;padding:18px 18px 14px;}',
+    '[data-antigravity-i18n-modal-icon="true"]{width:34px;height:34px;flex-shrink:0;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--primary,var(--accent,#2F71E3)) 14%,transparent);color:var(--primary,var(--accent,#2F71E3));}',
+    '[data-antigravity-i18n-modal-icon="true"][data-tone="warn"]{background:color-mix(in srgb,#f59e0b 14%,transparent);color:#f59e0b;}',
+    '[data-antigravity-i18n-modal-title-wrap="true"]{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;}',
+    '[data-antigravity-i18n-modal-title="true"]{margin:0;font-size:14.5px;font-weight:600;line-height:1.35;letter-spacing:-0.01em;color:var(--foreground,inherit);}',
+    '[data-antigravity-i18n-modal-sub="true"]{margin:0;font-size:12px;line-height:1.45;color:var(--muted-foreground,rgba(128,128,136,0.9));}',
+    '[data-antigravity-i18n-modal-close="true"]{appearance:none;-webkit-appearance:none;width:28px;height:28px;flex-shrink:0;margin:-2px -4px 0 0;border:none;border-radius:8px;background:transparent;color:var(--muted-foreground,currentColor);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;line-height:1;transition:background-color 140ms ease,color 140ms ease;}',
+    '[data-antigravity-i18n-modal-close="true"]:hover:not(:disabled){background:var(--secondary,rgba(128,128,128,0.14));color:var(--foreground,currentColor);}',
+    '[data-antigravity-i18n-modal-close="true"]:disabled{opacity:0.4;cursor:not-allowed;}',
+    '[data-antigravity-i18n-modal-body="true"]{display:flex;flex-direction:column;gap:10px;padding:0 18px 16px;overflow-y:auto;font-size:13px;line-height:1.55;color:var(--secondary-foreground,var(--foreground,inherit));}',
+    '[data-antigravity-i18n-modal-verbox="true"]{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:10px;background:var(--secondary,rgba(128,128,128,0.08));border:1px solid var(--border,rgba(128,128,128,0.12));}',
+    '[data-antigravity-i18n-modal-vercol="true"]{display:flex;flex-direction:column;gap:2px;min-width:0;}',
+    '[data-antigravity-i18n-modal-verlabel="true"]{font-size:11px;line-height:1.2;color:var(--muted-foreground,rgba(128,128,136,0.9));}',
+    '[data-antigravity-i18n-modal-verval="true"]{font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--foreground,inherit);display:inline-flex;align-items:center;gap:6px;}',
+    '[data-antigravity-i18n-modal-verval="true"][data-accent="true"]{color:var(--primary,var(--accent,#2F71E3));}',
+    '[data-antigravity-i18n-modal-verarrow="true"]{color:var(--muted-foreground,rgba(128,128,136,0.75));font-size:14px;flex-shrink:0;}',
+    '[data-antigravity-i18n-modal-pill="true"]{display:inline-flex;align-items:center;padding:1px 7px;border-radius:9999px;font-size:11px;font-weight:500;background:color-mix(in srgb,var(--primary,var(--accent,#2F71E3)) 14%,transparent);color:var(--primary,var(--accent,#2F71E3));}',
+    '[data-antigravity-i18n-modal-syncbar="true"]{display:flex;align-items:flex-start;gap:8px;padding:9px 12px;border-radius:9px;background:color-mix(in srgb,var(--primary,var(--accent,#2F71E3)) 9%,transparent);border:1px solid color-mix(in srgb,var(--primary,var(--accent,#2F71E3)) 22%,transparent);font-size:12px;line-height:1.45;color:var(--foreground,inherit);}',
+    '[data-antigravity-i18n-modal-syncdot="true"]{width:6px;height:6px;margin-top:5px;border-radius:9999px;flex-shrink:0;background:var(--primary,var(--accent,#2F71E3));}',
+    '[data-antigravity-i18n-modal-notes-label="true"]{font-size:11.5px;font-weight:500;color:var(--muted-foreground,rgba(128,128,136,0.9));margin-bottom:-4px;}',
+    '[data-antigravity-i18n-modal-notes="true"]{padding:10px 12px;border-radius:9px;background:var(--secondary,rgba(128,128,128,0.06));border:1px solid var(--border,rgba(128,128,128,0.10));font-size:12.5px;line-height:1.55;color:var(--secondary-foreground,var(--foreground,inherit));white-space:pre-wrap;word-break:break-word;max-height:112px;overflow-y:auto;}',
+    '[data-antigravity-i18n-modal-error="true"]{padding:9px 12px;border-radius:9px;background:color-mix(in srgb,#ef4444 10%,transparent);border:1px solid color-mix(in srgb,#ef4444 28%,transparent);font-size:12px;line-height:1.45;color:var(--foreground,inherit);word-break:break-word;}',
+    '[data-antigravity-i18n-modal-loading="true"]{display:flex;align-items:center;gap:10px;padding:14px 4px 6px;font-size:13px;color:var(--muted-foreground,currentColor);}',
+    '[data-antigravity-i18n-modal-spinner="true"]{width:14px;height:14px;flex-shrink:0;border-radius:9999px;border:2px solid currentColor;border-right-color:transparent;box-sizing:border-box;display:inline-block;animation:ag-i18n-spin 700ms linear infinite;}',
+    '[data-antigravity-i18n-modal-foot="true"]{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 18px 16px;border-top:1px solid var(--border,rgba(128,128,128,0.12));}',
+    '[data-antigravity-i18n-modal-actions="true"]{display:flex;align-items:center;gap:8px;margin-left:auto;}',
+    '[data-antigravity-i18n-modal-btn="true"]{appearance:none;-webkit-appearance:none;box-sizing:border-box;height:32px;padding:0 13px;border-radius:8px;font-size:12.5px;font-weight:500;line-height:1;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;outline:none;user-select:none;transition:background-color 140ms ease,color 140ms ease,border-color 140ms ease,filter 140ms ease,transform 100ms ease,opacity 140ms ease;}',
+    '[data-antigravity-i18n-modal-btn="true"]:active:not(:disabled){transform:scale(0.98);}',
+    '[data-antigravity-i18n-modal-btn="true"]:disabled{opacity:0.62;cursor:not-allowed;}',
+    '[data-antigravity-i18n-modal-btn="true"][data-variant="primary"]{border:none;background:var(--primary,var(--accent,#2F71E3));color:var(--primary-foreground,#ffffff);box-shadow:0 1px 2px color-mix(in srgb,var(--primary,var(--accent,#2F71E3)) 30%,rgba(0,0,0,0.18));}',
+    '[data-antigravity-i18n-modal-btn="true"][data-variant="primary"]:hover:not(:disabled){filter:brightness(1.07);}',
+    '[data-antigravity-i18n-modal-btn="true"][data-variant="secondary"]{border:1px solid var(--border,rgba(128,128,128,0.18));background:var(--secondary,rgba(128,128,128,0.08));color:var(--secondary-foreground,var(--foreground,inherit));}',
+    '[data-antigravity-i18n-modal-btn="true"][data-variant="secondary"]:hover:not(:disabled){color:var(--foreground,inherit);background:color-mix(in srgb,var(--secondary,rgba(128,128,128,0.14)) 80%,var(--foreground,#808080) 8%);}',
+    '[data-antigravity-i18n-modal-btn="true"][data-variant="ghost"]{border:none;background:transparent;color:var(--muted-foreground,rgba(128,128,136,0.9));padding:0 9px;}',
+    '[data-antigravity-i18n-modal-btn="true"][data-variant="ghost"]:hover:not(:disabled){background:var(--secondary,rgba(128,128,128,0.12));color:var(--foreground,inherit);}',
+    '@media (prefers-reduced-motion:reduce){[data-antigravity-i18n-pill-thumb="true"],[data-antigravity-i18n-pill-thumb-fill="true"],[data-antigravity-i18n-pill-zh="true"],[data-antigravity-i18n-pill-en="true"],[data-testid="app-logo-menu-trigger"][data-antigravity-i18n-update-badge="true"]::after,[data-testid="title-menu-bar"] [data-testid="title-menu-bar-item"][data-antigravity-i18n-update-badge="true"]::after,[data-antigravity-i18n-update-dot="true"],[data-antigravity-i18n-modal-root="true"],[data-antigravity-i18n-modal-card="true"],[data-antigravity-i18n-modal-spinner="true"]{transition:none!important;animation:none!important;}}'
   ].join('\n');
 
   function canShowUpdateBadge() {
@@ -1445,6 +1488,12 @@ function antigravityI18nBootstrap(
     const pack = UPDATE_BADGE_STATE.packUpdate;
     if (eng) {
       const ver = eng.engineVersion || eng.minEngineVersion;
+      if (eng.ready) {
+        if (I18N_ENABLED) {
+          return ver ? `新版汉化补丁 v${ver} 已下载就绪，点击重启更新` : '新版汉化补丁已下载就绪，点击重启更新';
+        }
+        return ver ? `i18n patch v${ver} ready — click to restart & update` : 'i18n patch ready — click to restart & update';
+      }
       if (I18N_ENABLED) {
         return ver ? `发现新版汉化补丁 v${ver}，点击一键更新` : '发现新版汉化补丁，点击一键更新';
       }
@@ -1892,6 +1941,511 @@ function antigravityI18nBootstrap(
     );
   }
 
+  let activeUpdateModalRoot = null;
+  let activeUpdateModalKeyHandler = null;
+  let updateModalLocked = false;
+
+  function modalT(zh, en) {
+    return I18N_ENABLED ? zh : en;
+  }
+
+  function createModalTextEl(tag, attrName, text, extraAttrs) {
+    const el = document.createElement(tag);
+    if (attrName) el.setAttribute(attrName, 'true');
+    if (extraAttrs && typeof extraAttrs === 'object') {
+      const keys = Object.keys(extraAttrs);
+      for (let i = 0; i < keys.length; i++) {
+        el.setAttribute(keys[i], String(extraAttrs[keys[i]]));
+      }
+    }
+    if (text !== undefined && text !== null && text !== '') {
+      if (typeof document.createTextNode === 'function') {
+        el.appendChild(document.createTextNode(String(text)));
+      } else {
+        el.textContent = String(text);
+      }
+    }
+    return el;
+  }
+
+  function createModalSvgIcon(kind) {
+    if (typeof document.createElementNS !== 'function') {
+      return createModalTextEl('span', null, kind === 'warn' ? '!' : (kind === 'ok' ? '✓' : 'A'));
+    }
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    if (kind === 'ok') {
+      svg.setAttribute('viewBox', '0 0 20 20');
+      svg.setAttribute('width', '18');
+      svg.setAttribute('height', '18');
+      svg.setAttribute('fill', 'none');
+      const p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', 'M4.5 10.5L8.2 14.2L15.8 6.2');
+      p.setAttribute('stroke', 'currentColor');
+      p.setAttribute('stroke-width', '2.1');
+      p.setAttribute('stroke-linecap', 'round');
+      p.setAttribute('stroke-linejoin', 'round');
+      svg.appendChild(p);
+      return svg;
+    }
+    if (kind === 'warn') {
+      svg.setAttribute('viewBox', '0 0 20 20');
+      svg.setAttribute('width', '18');
+      svg.setAttribute('height', '18');
+      svg.setAttribute('fill', 'none');
+      const p1 = document.createElementNS(NS, 'path');
+      p1.setAttribute('d', 'M10 3.2L17.4 16H2.6L10 3.2Z');
+      p1.setAttribute('stroke', 'currentColor');
+      p1.setAttribute('stroke-width', '1.7');
+      p1.setAttribute('stroke-linejoin', 'round');
+      const p2 = document.createElementNS(NS, 'path');
+      p2.setAttribute('d', 'M10 8V11.6M10 14.1H10.01');
+      p2.setAttribute('stroke', 'currentColor');
+      p2.setAttribute('stroke-width', '1.8');
+      p2.setAttribute('stroke-linecap', 'round');
+      svg.appendChild(p1);
+      svg.appendChild(p2);
+      return svg;
+    }
+    svg.setAttribute('viewBox', '0 0 180 180');
+    svg.setAttribute('width', '19');
+    svg.setAttribute('height', '19');
+    svg.setAttribute('fill', 'currentColor');
+    const logoPath = document.createElementNS(NS, 'path');
+    logoPath.setAttribute('d', 'M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z');
+    svg.appendChild(logoPath);
+    return svg;
+  }
+
+  function closeUpdateModal(force) {
+    if (updateModalLocked && !force) return false;
+    if (activeUpdateModalKeyHandler && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      try { document.removeEventListener('keydown', activeUpdateModalKeyHandler, true); } catch (_) {}
+    }
+    activeUpdateModalKeyHandler = null;
+    if (activeUpdateModalRoot && activeUpdateModalRoot.parentNode && typeof activeUpdateModalRoot.parentNode.removeChild === 'function') {
+      try { activeUpdateModalRoot.parentNode.removeChild(activeUpdateModalRoot); } catch (_) {}
+    }
+    activeUpdateModalRoot = null;
+    updateModalLocked = false;
+    return true;
+  }
+
+  function appendVersionCard(bodyEl, leftLabel, leftVal, rightLabel, rightVal, rightPillText) {
+    const box = createModalTextEl('div', 'data-antigravity-i18n-modal-verbox', '');
+    const leftCol = createModalTextEl('div', 'data-antigravity-i18n-modal-vercol', '');
+    leftCol.appendChild(createModalTextEl('span', 'data-antigravity-i18n-modal-verlabel', leftLabel));
+    leftCol.appendChild(createModalTextEl('span', 'data-antigravity-i18n-modal-verval', leftVal));
+    box.appendChild(leftCol);
+    if (rightLabel && rightVal) {
+      box.appendChild(createModalTextEl('span', 'data-antigravity-i18n-modal-verarrow', '→'));
+      const rightCol = createModalTextEl('div', 'data-antigravity-i18n-modal-vercol', '');
+      rightCol.appendChild(createModalTextEl('span', 'data-antigravity-i18n-modal-verlabel', rightLabel));
+      const rValEl = createModalTextEl('span', 'data-antigravity-i18n-modal-verval', rightVal, { 'data-accent': 'true' });
+      if (rightPillText) {
+        rValEl.appendChild(createModalTextEl('span', 'data-antigravity-i18n-modal-pill', rightPillText));
+      }
+      rightCol.appendChild(rValEl);
+      box.appendChild(rightCol);
+    }
+    bodyEl.appendChild(box);
+  }
+
+  function appendSyncedPackBar(bodyEl, packInfo) {
+    if (!packInfo || !packInfo.packVersion) return;
+    const bar = createModalTextEl('div', 'data-antigravity-i18n-modal-syncbar', '');
+    bar.appendChild(createModalTextEl('span', 'data-antigravity-i18n-modal-syncdot', ''));
+    const countsPart = (packInfo.dictCount || packInfo.attrCount)
+      ? modalT(
+          `（${packInfo.dictCount || 0} 主词条 · ${packInfo.attrCount || 0} 属性词条）`,
+          ` (${packInfo.dictCount || 0} entries · ${packInfo.attrCount || 0} attrs)`
+        )
+      : '';
+    const text = modalT(
+      `词库已同步至 v${packInfo.packVersion}${countsPart}，已实时生效无需重启。`,
+      `Dictionary synced to v${packInfo.packVersion}${countsPart} and applied live.`
+    );
+    bar.appendChild(createModalTextEl('span', null, text));
+    bodyEl.appendChild(bar);
+  }
+
+  function makeModalButton(label, variant, onClickFn, extraAttrs) {
+    const btn = createModalTextEl('button', 'data-antigravity-i18n-modal-btn', label, {
+      type: 'button',
+      'data-variant': variant,
+      ...(extraAttrs || {})
+    });
+    if (typeof btn.addEventListener === 'function' && typeof onClickFn === 'function') {
+      btn.addEventListener('click', (ev) => {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        onClickFn(btn);
+      });
+    }
+    return btn;
+  }
+
+  function setModalPrimaryLoading(btn, labelText) {
+    if (!btn) return;
+    btn.disabled = true;
+    while (btn.firstChild) btn.removeChild(btn.firstChild);
+    btn.appendChild(createModalTextEl('span', 'data-antigravity-i18n-modal-spinner', ''));
+    btn.appendChild(createModalTextEl('span', null, labelText));
+  }
+
+  function setModalPrimaryIdle(btn, labelText) {
+    if (!btn) return;
+    btn.disabled = false;
+    while (btn.firstChild) btn.removeChild(btn.firstChild);
+    if (typeof document.createTextNode === 'function') {
+      btn.appendChild(document.createTextNode(labelText));
+    } else {
+      btn.textContent = labelText;
+    }
+  }
+
+  function renderUpdateModal(payload) {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return false;
+    const host = document.body || document.documentElement;
+    if (!host || typeof host.appendChild !== 'function') return false;
+
+    ensureTitleBarToggleStyles();
+    closeUpdateModal(true);
+
+    const stateObj = payload && typeof payload === 'object' ? payload : { status: 'loading' };
+    const status = stateObj.status || 'loading';
+    const otaBridge = typeof window !== 'undefined' ? window.antigravityI18nOta : null;
+    const currentEngineVer = stateObj.currentEngineVersion ||
+      (window.__ANTIGRAVITY_I18N_META__ && window.__ANTIGRAVITY_I18N_META__.engineVersion) ||
+      '1.0.0';
+    const currentPackVer = stateObj.packVersion || window.__ANTIGRAVITY_I18N_PACK_VERSION__ || 'builtin';
+    const engineInfo = stateObj.engineUpdate || null;
+    const isEngineStatus = Boolean(
+      status === 'engine_update_available' ||
+      status === 'engine_upgrade_required' ||
+      (status === 'updated' && engineInfo)
+    );
+    const isRequired = Boolean(status === 'engine_upgrade_required' || (engineInfo && engineInfo.required));
+    const isReady = Boolean(engineInfo && engineInfo.ready);
+    const isDismissed = Boolean(engineInfo && engineInfo.dismissed);
+    const displayVer = engineInfo ? (engineInfo.engineVersion || engineInfo.minEngineVersion || '') : '';
+    const notesText = (engineInfo && engineInfo.notes) ||
+      (stateObj.autoSyncedPack && stateObj.autoSyncedPack.notes) ||
+      (stateObj.manifest && stateObj.manifest.notes) ||
+      '';
+
+    const root = createModalTextEl('div', 'data-antigravity-i18n-modal-root', '', {
+      role: 'dialog',
+      'aria-modal': 'true',
+      'data-browser-occluder': 'true',
+      'data-status': status
+    });
+    const card = createModalTextEl('div', 'data-antigravity-i18n-modal-card', '', { tabindex: '-1' });
+
+    const head = createModalTextEl('div', 'data-antigravity-i18n-modal-head', '');
+    const iconKind = status === 'error' || status === 'disabled'
+      ? 'warn'
+      : (status === 'up_to_date' || status === 'updated' || status === 'pack_auto_synced') && !engineInfo
+        ? 'ok'
+        : 'logo';
+    const iconWrap = createModalTextEl('div', 'data-antigravity-i18n-modal-icon', '', iconKind === 'warn' ? { 'data-tone': 'warn' } : null);
+    iconWrap.appendChild(createModalSvgIcon(iconKind));
+    head.appendChild(iconWrap);
+
+    let titleText = modalT('检查汉化更新', 'Check i18n Updates');
+    let subText = modalT('Antigravity 简体中文汉化补丁', 'Antigravity Simplified Chinese Patch');
+    if (status === 'loading') {
+      titleText = modalT('正在检查汉化更新...', 'Checking for i18n Updates...');
+      subText = modalT('正在连接云端清单，请稍候', 'Fetching latest manifest...');
+    } else if (status === 'upgrading') {
+      titleText = modalT(`正在下载汉化补丁 v${stateObj.version || ''}`, `Updating i18n Patch v${stateObj.version || ''}`);
+      subText = modalT('下载并校验完成后将自动重启客户端', 'Antigravity will restart automatically once verified');
+    } else if (isEngineStatus) {
+      if (isReady) {
+        titleText = modalT(`新版汉化补丁 v${displayVer} 已就绪`, `i18n Patch v${displayVer} Ready`);
+        subText = modalT('已完成后台下载与 SHA-256 校验，重启即可生效', 'Downloaded & SHA-256 verified — restart to apply');
+      } else if (isRequired) {
+        titleText = modalT(`发现新版汉化引擎 v${displayVer}`, `i18n Engine Update v${displayVer}`);
+        subText = modalT('最新云端词库需要升级汉化引擎，应用内一键即可完成', 'Required by latest Cloud OTA dictionary — one-click update');
+      } else {
+        titleText = modalT(`发现新版汉化补丁 v${displayVer}`, `New i18n Patch v${displayVer}`);
+        subText = modalT('支持在应用内直接下载校验并自动重启生效', 'Download, verify, and restart directly inside Antigravity');
+      }
+    } else if (status === 'pack_auto_synced') {
+      titleText = modalT('后台已自动同步最新词库', 'Localization Pack Auto-Synced');
+      subText = modalT('界面词条已静默热更新完成，无需重启', 'Applied silently in the background without restarting');
+    } else if (status === 'updated') {
+      titleText = modalT('已同步最新汉化词库', 'Localization Pack Updated');
+      subText = modalT('当前窗口界面已实时刷新，无需重启', 'Applied live to this window without restarting');
+    } else if (status === 'up_to_date') {
+      titleText = modalT('当前已是最新版本', 'You Are Up to Date');
+      subText = modalT('汉化补丁与云端词库均为最新状态', 'Both the patch engine and dictionary pack are current');
+    } else if (status === 'disabled') {
+      titleText = modalT('已禁用在线热更新', 'Cloud OTA Updates Disabled');
+      subText = modalT('检测到环境变量 ANTIGRAVITY_I18N_NO_OTA 已启用', 'ANTIGRAVITY_I18N_NO_OTA is enabled');
+    } else if (status === 'error') {
+      titleText = modalT('检查汉化更新失败', 'Failed to Check for Updates');
+      subText = modalT('无法连接到更新源，当前本地汉化不受影响', 'Could not reach update source; local localization is unaffected');
+    }
+
+    const titleWrap = createModalTextEl('div', 'data-antigravity-i18n-modal-title-wrap', '');
+    titleWrap.appendChild(createModalTextEl('h3', 'data-antigravity-i18n-modal-title', titleText));
+    titleWrap.appendChild(createModalTextEl('p', 'data-antigravity-i18n-modal-sub', subText));
+    head.appendChild(titleWrap);
+
+    const closeBtn = createModalTextEl('button', 'data-antigravity-i18n-modal-close', '×', {
+      type: 'button',
+      'aria-label': modalT('关闭', 'Close')
+    });
+    if (typeof closeBtn.addEventListener === 'function') {
+      closeBtn.addEventListener('click', () => closeUpdateModal(false));
+    }
+    head.appendChild(closeBtn);
+    card.appendChild(head);
+
+    const body = createModalTextEl('div', 'data-antigravity-i18n-modal-body', '');
+    let inlineErrSlot = null;
+
+    if (status === 'loading' || status === 'upgrading') {
+      const loadRow = createModalTextEl('div', 'data-antigravity-i18n-modal-loading', '');
+      loadRow.appendChild(createModalTextEl('span', 'data-antigravity-i18n-modal-spinner', ''));
+      loadRow.appendChild(createModalTextEl(
+        'span',
+        null,
+        status === 'upgrading'
+          ? modalT('正在下载并校验便携更新包，完成后自动重启...', 'Downloading and verifying portable update package...')
+          : modalT('正在向云端检查词库与补丁版本...', 'Checking dictionary and patch versions...')
+      ));
+      body.appendChild(loadRow);
+    } else if (isEngineStatus) {
+      appendVersionCard(
+        body,
+        modalT('当前补丁', 'Current'),
+        `v${currentEngineVer}`,
+        modalT('最新版本', 'Latest'),
+        `v${displayVer}`,
+        isReady ? modalT('已下载就绪', 'Ready') : ''
+      );
+      if (status === 'updated') {
+        appendSyncedPackBar(body, {
+          packVersion: stateObj.packVersion,
+          dictCount: stateObj.dictCount,
+          attrCount: stateObj.attrCount
+        });
+      } else if (stateObj.autoSyncedPack) {
+        appendSyncedPackBar(body, stateObj.autoSyncedPack);
+      }
+      if (notesText) {
+        body.appendChild(createModalTextEl('div', 'data-antigravity-i18n-modal-notes-label', modalT('更新内容', "What's New")));
+        body.appendChild(createModalTextEl('div', 'data-antigravity-i18n-modal-notes', notesText));
+      }
+      if (stateObj.offlineCached) {
+        body.appendChild(createModalTextEl(
+          'div',
+          'data-antigravity-i18n-modal-sub',
+          modalT('注：本次联网复查未通，以上为上次检测缓存的更新信息。', 'Note: Showing previously cached update details while offline.')
+        ));
+      }
+      inlineErrSlot = createModalTextEl('div', null, '');
+      body.appendChild(inlineErrSlot);
+    } else if (status === 'pack_auto_synced' || status === 'updated') {
+      const packMeta = status === 'pack_auto_synced'
+        ? (stateObj.autoSyncedPack || { packVersion: currentPackVer })
+        : { packVersion: currentPackVer, dictCount: stateObj.dictCount, attrCount: stateObj.attrCount };
+      appendSyncedPackBar(body, packMeta);
+      appendVersionCard(
+        body,
+        modalT('补丁版本', 'Patch Version'),
+        `v${currentEngineVer}`,
+        modalT('当前词库', 'Dictionary'),
+        `v${packMeta.packVersion || currentPackVer}`
+      );
+      if (notesText) {
+        body.appendChild(createModalTextEl('div', 'data-antigravity-i18n-modal-notes-label', modalT('更新内容', "What's New")));
+        body.appendChild(createModalTextEl('div', 'data-antigravity-i18n-modal-notes', notesText));
+      }
+    } else if (status === 'up_to_date') {
+      appendVersionCard(
+        body,
+        modalT('补丁版本', 'Patch Version'),
+        `v${currentEngineVer}`,
+        modalT('当前词库', 'Dictionary'),
+        `v${currentPackVer}`
+      );
+    } else if (status === 'disabled') {
+      body.appendChild(createModalTextEl(
+        'div',
+        'data-antigravity-i18n-modal-notes',
+        modalT(
+          '当前仅使用本地内置汉化词库。如需开启自动同步与一键更新，请移除环境变量 ANTIGRAVITY_I18N_NO_OTA 后重启。',
+          'Only the built-in local dictionary is active. Remove ANTIGRAVITY_I18N_NO_OTA and restart to re-enable updates.'
+        )
+      ));
+    } else if (status === 'error') {
+      body.appendChild(createModalTextEl(
+        'div',
+        'data-antigravity-i18n-modal-error',
+        stateObj.error || modalT('无法连接到云端清单，请检查网络或代理设置后重试。', 'Unable to fetch OTA manifest. Check your network/proxy and retry.')
+      ));
+    }
+
+    card.appendChild(body);
+
+    const foot = createModalTextEl('div', 'data-antigravity-i18n-modal-foot', '');
+    const actions = createModalTextEl('div', 'data-antigravity-i18n-modal-actions', '');
+
+    if (isEngineStatus) {
+      let skipBtn = null;
+      let laterBtn = null;
+      if (!isDismissed && otaBridge && typeof otaBridge.dismissEngineUpdate === 'function') {
+        skipBtn = makeModalButton(modalT('忽略此版本', 'Skip This Version'), 'ghost', () => {
+          try {
+            Promise.resolve(otaBridge.dismissEngineUpdate(displayVer)).catch(() => {});
+          } catch (_) {}
+          closeUpdateModal(true);
+        }, { 'data-antigravity-i18n-modal-skip': 'true' });
+        foot.appendChild(skipBtn);
+      }
+
+      laterBtn = makeModalButton(
+        isDismissed ? modalT('关闭', 'Close') : modalT('稍后再说', 'Later'),
+        'secondary',
+        () => closeUpdateModal(false),
+        { 'data-antigravity-i18n-modal-later': 'true' }
+      );
+      actions.appendChild(laterBtn);
+
+      const idleLabel = isReady
+        ? modalT('立即重启并更新', 'Restart to Update')
+        : modalT('立即更新并重启', 'Update & Restart');
+      const primaryBtn = makeModalButton(idleLabel, 'primary', (btn) => {
+        if (!otaBridge || typeof otaBridge.installEngineUpdate !== 'function') {
+          closeUpdateModal(false);
+          return;
+        }
+        updateModalLocked = true;
+        closeBtn.disabled = true;
+        if (skipBtn) skipBtn.disabled = true;
+        if (laterBtn) laterBtn.disabled = true;
+        if (inlineErrSlot) {
+          while (inlineErrSlot.firstChild) inlineErrSlot.removeChild(inlineErrSlot.firstChild);
+        }
+        setModalPrimaryLoading(
+          btn,
+          isReady
+            ? modalT('正在准备重启更新...', 'Preparing restart...')
+            : modalT(`正在下载并校验 v${displayVer}...`, `Downloading v${displayVer}...`)
+        );
+        Promise.resolve(otaBridge.installEngineUpdate(engineInfo))
+          .then((upgRes) => {
+            if (upgRes && upgRes.status === 'restarting') {
+              setModalPrimaryLoading(btn, modalT('准备完成，正在重启...', 'Restarting Antigravity...'));
+              return;
+            }
+            updateModalLocked = false;
+            closeBtn.disabled = false;
+            if (skipBtn) skipBtn.disabled = false;
+            if (laterBtn) laterBtn.disabled = false;
+            setModalPrimaryIdle(btn, modalT('重试更新', 'Retry Update'));
+            if (inlineErrSlot) {
+              inlineErrSlot.appendChild(createModalTextEl(
+                'div',
+                'data-antigravity-i18n-modal-error',
+                modalT(
+                  `更新失败：${(upgRes && upgRes.error) || '未知网络错误'}`,
+                  `Update failed: ${(upgRes && upgRes.error) || 'Unknown error'}`
+                )
+              ));
+            }
+          })
+          .catch((err) => {
+            updateModalLocked = false;
+            closeBtn.disabled = false;
+            if (skipBtn) skipBtn.disabled = false;
+            if (laterBtn) laterBtn.disabled = false;
+            setModalPrimaryIdle(btn, modalT('重试更新', 'Retry Update'));
+            if (inlineErrSlot) {
+              inlineErrSlot.appendChild(createModalTextEl(
+                'div',
+                'data-antigravity-i18n-modal-error',
+                modalT(
+                  `更新失败：${(err && err.message) || String(err)}`,
+                  `Update failed: ${(err && err.message) || String(err)}`
+                )
+              ));
+            }
+          });
+      }, { 'data-antigravity-i18n-modal-primary': 'true' });
+      actions.appendChild(primaryBtn);
+    } else if (status === 'error') {
+      actions.appendChild(makeModalButton(modalT('关闭', 'Close'), 'secondary', () => closeUpdateModal(false)));
+      if (otaBridge && typeof otaBridge.checkForUpdates === 'function') {
+        actions.appendChild(makeModalButton(modalT('重试', 'Retry'), 'primary', () => {
+          openInteractiveUpdateCheck();
+        }, { 'data-antigravity-i18n-modal-primary': 'true' }));
+      }
+    } else if (status === 'loading') {
+      actions.appendChild(makeModalButton(modalT('取消', 'Cancel'), 'secondary', () => closeUpdateModal(false)));
+    } else {
+      actions.appendChild(makeModalButton(modalT('好的', 'Done'), 'primary', () => closeUpdateModal(false), {
+        'data-antigravity-i18n-modal-primary': 'true'
+      }));
+    }
+
+    foot.appendChild(actions);
+    card.appendChild(foot);
+    root.appendChild(card);
+
+    if (typeof root.addEventListener === 'function') {
+      root.addEventListener('click', (ev) => {
+        if (ev && ev.target === root) closeUpdateModal(false);
+      });
+    }
+    if (typeof document.addEventListener === 'function') {
+      activeUpdateModalKeyHandler = (ev) => {
+        if (ev && ev.key === 'Escape') {
+          if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          closeUpdateModal(false);
+        }
+      };
+      document.addEventListener('keydown', activeUpdateModalKeyHandler, true);
+    }
+
+    host.appendChild(root);
+    activeUpdateModalRoot = root;
+    if (typeof card.focus === 'function') {
+      try { card.focus(); } catch (_) {}
+    }
+    return true;
+  }
+
+  function openInteractiveUpdateCheck() {
+    const otaBridge = typeof window !== 'undefined' ? window.antigravityI18nOta : null;
+    if (!otaBridge || typeof otaBridge.checkForUpdates !== 'function') return;
+    const supportsInAppModal = typeof otaBridge.installEngineUpdate === 'function';
+    if (!supportsInAppModal) {
+      try {
+        Promise.resolve(otaBridge.checkForUpdates()).catch(() => {});
+      } catch (_) {}
+      return;
+    }
+    renderUpdateModal({ status: 'loading' });
+    const reqToken = activeUpdateModalRoot;
+    try {
+      Promise.resolve(otaBridge.checkForUpdates({ ui: 'modal' }))
+        .then((res) => {
+          if (activeUpdateModalRoot !== reqToken) return;
+          renderUpdateModal(res || { status: 'error', error: 'Empty update response' });
+        })
+        .catch((err) => {
+          if (activeUpdateModalRoot !== reqToken) return;
+          renderUpdateModal({ status: 'error', error: (err && err.message) || String(err) });
+        });
+    } catch (err) {
+      renderUpdateModal({ status: 'error', error: (err && err.message) || String(err) });
+    }
+  }
+
   function ensureTitleBarOtaMenuItem(rootEl) {
     if (
       typeof document === 'undefined' ||
@@ -1903,9 +2457,7 @@ function antigravityI18nBootstrap(
     const otaBridge = window.antigravityI18nOta;
     if (typeof otaBridge.checkForUpdates !== 'function') return;
     const triggerOtaCheck = () => {
-      try {
-        Promise.resolve(otaBridge.checkForUpdates()).catch(() => {});
-      } catch (_) {}
+      openInteractiveUpdateCheck();
     };
     const otaLabel = getOtaMenuItemLabel();
 
@@ -2097,6 +2649,12 @@ function antigravityI18nBootstrap(
     }
     syncUpdateBadgeVisuals();
     return { ...UPDATE_BADGE_STATE };
+  };
+  window.__antigravityOpenUpdateModal = function (payload) {
+    return renderUpdateModal(payload);
+  };
+  window.__antigravityCloseUpdateModal = function () {
+    return closeUpdateModal(true);
   };
   window.__antigravitySetAutoMtEnabled = function (enabled) {
     const nextEnabled = Boolean(enabled);

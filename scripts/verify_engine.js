@@ -6,6 +6,7 @@ const path = require('path');
 const { resolveInstallPaths } = require('./runtime_paths');
 const { verifyDeployedAsar } = require('./verify/test_deployed_asar');
 const { runTranslationRulesVerification } = require('./verify/test_translation_rules');
+const { runUpdateModalAsyncVerification } = require('./verify/test_dom_lifecycle');
 const { runOtaControllerVerification, runAutoMtVerification } = require('./verify/test_ota_and_mt');
 const { runGuardProxyAndRestoreVerification } = require('./verify/test_guard_and_restore');
 const { runLexicalPromptVerification } = require('./verify/test_lexical');
@@ -44,6 +45,7 @@ async function main() {
     return;
   }
 
+  await runUpdateModalAsyncVerification(i18nCode);
   await runOtaControllerVerification();
   await runGuardProxyAndRestoreVerification();
   await runAutoMtVerification({ i18nCode, projectRoot });

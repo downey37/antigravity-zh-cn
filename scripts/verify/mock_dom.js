@@ -283,6 +283,19 @@ function createMockDomEnv() {
     this.childNodes.splice(idx >= 0 ? idx : this.childNodes.length, 0, newNode);
     return newNode;
   };
+  DomNode.prototype.removeChild = function (child) {
+    const idx = this.childNodes.indexOf(child);
+    if (idx === -1) return child;
+    this.childNodes.splice(idx, 1);
+    child.parentNode = null;
+    child.parentElement = null;
+    const propagateConn = (n, val) => {
+      n.isConnected = val;
+      for (const c of n.childNodes) propagateConn(c, val);
+    };
+    propagateConn(child, false);
+    return child;
+  };
 
   function DomElement(tag) { DomNode.call(this, 1, tag); }
   DomElement.prototype = Object.create(DomNode.prototype);
