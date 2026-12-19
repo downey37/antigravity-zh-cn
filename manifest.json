@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "packVersion": "2026.12.19.172026",
+  "builtAt": "2026-12-19T17:20:26.092Z",
+  "engineVersion": "1.1.1",
+  "minEngineVersion": "0.3.0",
+  "packFile": "dict-pack.json",
+  "sha256": "6739a92050b2f8c8d110a2ad8fa3d5e9fd8af167158d0fcfd4bd063a31e51e3d",
+  "dictCount": 6517,
+  "attrCount": 714,
+  "ruleCount": 200,
+  "releaseUrl": "https://github.com/downey37/antigravity-zh-cn/releases/latest",
+  "notes": "feat(i18n): 为深色与浅色预设主题添加中文翻译并保留英文括号原文"
+}
