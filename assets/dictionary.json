@@ -6503,5 +6503,17 @@
   "Configure remote control, network secrets, environment variables, and runtime settings for your local and cloud environments.": "为你的本地和云端环境配置远程控制、网络密钥、环境变量与运行时设置。",
   "The remote workspace is not running": "远程工作区未在运行",
   "No remote workspaces": "暂无远程工作区",
-  "No remote projects": "暂无远程项目"
+  "No remote projects": "暂无远程项目",
+  "Catppuccin": "卡布奇诺 (Catppuccin)",
+  "Dracula": "德古拉 (Dracula)",
+  "Everforest": "常青森林 (Everforest)",
+  "Gruvbox Material": "复古暖调 (Gruvbox Material)",
+  "Monokai": "莫诺凯 (Monokai)",
+  "Nord": "北欧极光 (Nord)",
+  "One Dark Pro": "简约深色专业版 (One Dark Pro)",
+  "One Light": "简约浅色 (One Light)",
+  "Solarized Dark": "日光深色 (Solarized Dark)",
+  "Solarized Light": "日光浅色 (Solarized Light)",
+  "Tokyo Night": "东京之夜 (Tokyo Night)",
+  "Vesper": "暮光 (Vesper)"
 }

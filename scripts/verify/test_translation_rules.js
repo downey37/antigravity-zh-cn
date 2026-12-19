@@ -1559,14 +1559,28 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   api.translateNode(slotOutSpan);
   assert.strictEqual(slotOutSpan.getAttribute('data-slot-out'), '正在处理');
 
-  // 7. Prototype safety on attributes, preset themes kept in English, & full-dictionary idempotency
+  // 7. Prototype safety on attributes, preset themes translated with English originals in ASCII parens, & full-dictionary idempotency
   const protoEl = makeEl({ tag: 'BUTTON', attrs: { title: 'toString', 'aria-label': 'constructor' } });
   api.translateNode(protoEl);
   assert.strictEqual(protoEl.getAttribute('title'), 'toString');
   assert.strictEqual(protoEl.getAttribute('aria-label'), 'constructor');
 
-  for (const themeName of ['Catppuccin', 'One Light', 'Solarized Light', 'Dracula', 'Monokai', 'One Dark Pro', 'Tokyo Night', 'Solarized Dark']) {
-    assert.strictEqual(api.translateString(themeName, coordEl), themeName, `Preset theme should stay English: ${themeName}`);
+  const presetThemeCases = [
+    ['Catppuccin', '卡布奇诺 (Catppuccin)'],
+    ['Dracula', '德古拉 (Dracula)'],
+    ['Everforest', '常青森林 (Everforest)'],
+    ['Gruvbox Material', '复古暖调 (Gruvbox Material)'],
+    ['Monokai', '莫诺凯 (Monokai)'],
+    ['Nord', '北欧极光 (Nord)'],
+    ['One Dark Pro', '简约深色专业版 (One Dark Pro)'],
+    ['One Light', '简约浅色 (One Light)'],
+    ['Solarized Dark', '日光深色 (Solarized Dark)'],
+    ['Solarized Light', '日光浅色 (Solarized Light)'],
+    ['Tokyo Night', '东京之夜 (Tokyo Night)'],
+    ['Vesper', '暮光 (Vesper)']
+  ];
+  for (const [themeEn, themeZh] of presetThemeCases) {
+    assert.strictEqual(api.translateString(themeEn, coordEl), themeZh, `Preset theme mismatch for: ${themeEn}`);
   }
   for (const [k, v] of Object.entries(api.EXACT_DICT)) {
     assert.strictEqual(api.translateString(v, coordEl), v, `EXACT_DICT not idempotent for ${k} => ${v}`);
