@@ -4,6 +4,15 @@
 
 ---
 
+## [v1.2.0] - 2026-12-20（适配 Antigravity v2.42.0）
+
+### 新增与改进
+- **全面适配 Antigravity v2.42.0 基线**：同步客户端渲染基线至 `v2.42.0`，补全 Gemini 模型引导弹窗（Neon / Carbon / Helium / Hydrogen）、插件市场分类与简介、Swarm 协作板（Hive / 摘要记录员 / 卡住与等待状态）、电脑操控（Computer Use）操作流、远程工作区/环境设置、Chrome Cookie 导入提示及预设深浅主题（保留英文括号原文）等全量译文，词库规模跃升至 **6570+ 条静态词库 + 730+ 条属性译文 + 200 条声明式 OTA 规则**。
+- **引擎级上下文消歧与 ICU 动态模板增强**：在 `context_rules.js`、`dynamic_rules.js` 与 `split_node_rules.js` 中新增高歧义短词的严格 DOM 作用域消歧（如 `Free` / `You` / `Control` / `In` / `Now` / `9:00 AM` / `builtin`），补充 ICU 复数、Token 单价、电脑操控进度、网页搜索、Swarm 任务进度与 PDF 批注等动态句式，并修复 NUX Markdown 兜底与标点规范。
+- **GitHub 主页封面与文档体系全面翻新**：更新中英文无边框透明圆角封面（同步 `6570+` / `730+` 词库数据、新版 `[ A ▾ ]` 标题栏与 `Gemini Carbon` 输入框），同步更新 `README*.md` 应用内原生更新说明、维护交接文档与 `.github/` 社区模板。
+
+---
+
 ## [v1.1.1] - 2026-12-18
 
 ### 新增与改进

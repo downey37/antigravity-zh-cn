@@ -18,7 +18,7 @@ body:
     id: versions
     attributes:
       label: 客户端版本与补丁版本
-      placeholder: Antigravity v2.35.1 / 补丁 v0.6.0
+      placeholder: Antigravity v2.42.0 / 补丁 v1.2.0
     validations:
       required: true
   - type: textarea

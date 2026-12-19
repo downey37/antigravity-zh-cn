@@ -8,7 +8,7 @@
 <p><b>简体中文</b> | <a href="README.en.md">English</a></p>
 
 [![Release](https://img.shields.io/github/v/release/downey37/antigravity-zh-cn?style=flat-square&label=当前版本&color=0ea5e9)](https://github.com/downey37/antigravity-zh-cn/releases)
-[![Antigravity](https://img.shields.io/badge/适配客户端-Antigravity%20v2.35.1-blue?style=flat-square)](https://github.com/downey37/antigravity-zh-cn/releases)
+[![Antigravity](https://img.shields.io/badge/适配客户端-Antigravity%20v2.42.0-blue?style=flat-square)](https://github.com/downey37/antigravity-zh-cn/releases)
 [![Downloads](https://img.shields.io/github/downloads/downey37/antigravity-zh-cn/total?style=flat-square&label=下载量&color=14b8a6)](https://github.com/downey37/antigravity-zh-cn/releases)
 [![Platforms](https://img.shields.io/badge/支持平台-Windows%20%7C%20macOS-0284c7?style=flat-square)](#快速安装使用)
 [![Portable](https://img.shields.io/badge/零依赖便携包-免%20Node.js-10b981?style=flat-square)](https://github.com/downey37/antigravity-zh-cn/releases/latest)
@@ -17,9 +17,9 @@
 [![Discussions](https://img.shields.io/github/discussions/downey37/antigravity-zh-cn?style=flat-square&label=讨论区&color=6366f1)](https://github.com/downey37/antigravity-zh-cn/discussions)
 [![License](https://img.shields.io/github/license/downey37/antigravity-zh-cn?style=flat-square&label=协议)](LICENSE)
 
-<p><b>专为 Google Antigravity 桌面客户端打造的高覆盖、无损可逆、支持免 TUN 联网与 OTA 热更的简体中文本地化套件。</b></p>
+<p><b>专为 Google Antigravity 桌面客户端打造的高覆盖、无损可逆、支持免 TUN 联网、OTA 词库热更与应用内一键升级的简体中文本地化套件。</b></p>
 
-当前版本：**`v1.1.1`**（适配 Antigravity 客户端 `v2.35.1`）
+当前版本：**`v1.2.0`**（适配 Antigravity 客户端 `v2.42.0`）
 
 [界面预览](#界面效果预览) · [核心特性](#核心特性一览) · [快速安装](#快速安装使用) · [中英切换](#实用进阶功能) · [免 TUN 联网](#2-免-tun-联网启动windows) · [架构原理](#工作原理) · [常见问题](#常见问题-faq) · [参与贡献](#参与贡献与维护)
 
@@ -81,7 +81,7 @@
 | **全界面高覆盖与精准消歧** | 收录 **6570+ 条静态词库 + 730+ 条属性译文**、动态变量模板与跨节点碎片重组规则；按 DOM 上下文精确区分同词多义（如 `New` 徽章 vs `新建`、`None` 分组为 `不分组` vs 思考深度为 `关闭思考`），并自动避开代码块、终端与用户输入区域，保留 `Antigravity`、`Google Drive`、`Gemini`、`Claude`、`GPT-OSS` 等原名。 |
 | **零依赖便携包与跨平台支持** | Releases 提供内置生产依赖的免 Node.js 便携包（`-portable.zip`），直接复用客户端自带 Electron 运行时执行注入；支持 **Windows 10 / 11** 与 **macOS**（修改后自动执行本地 `codesign` 深度签名）。 |
 | **顶部标题栏一键原文 / 译文切换** | 在顶部标题栏常驻 **`[ 中 \| EN ]`** 胶囊开关（自动适配客户端深色 / 浅色主题，支持点击或拖拽滑动切换及果冻弹性动效，也可从菜单/托盘触发），基于 `WeakMap` 精确追踪原文并联动主进程 `_i18nT` 动态双语，无需重启即可在简体中文与 100% 纯净官方英文原文间无损切换，并**自动记住切换状态**跨重启保留。 |
-| **云端词库热更新、应用内一键更新与动态公告兜底** | 启动后自动从 `ota-dist` 通道单向只读拉取纯 JSON 词库与声明式模板（SHA-256 校验、零静默远端 JS 执行、零遥测），**免重启实时生效**；发现新版汉化补丁或刚完成后台词库热更时，在左上角 Antigravity 图标右上角与「检查汉化更新」右端亮起跟随系统主题色的圆点提醒，支持 **应用内「立即更新并重启」**（用户确认后自动下载 Release 便携包、校验 SHA-256 与 CRC-32 并自动退出重打补丁重开）或「前往下载页面 / 忽略此版本 / 稍后再说」；内置白名单动态公告异步机翻兜底（默认免 Key `google-gtx`，可选 OpenAI/Ollama，可在「帮助 → 自动翻译动态公告」随时开关），亦支持 `ANTIGRAVITY_I18N_NO_OTA=1` 禁用。 |
+| **云端词库热更新、应用内一键升级与动态公告兜底** | 启动后自动从 `ota-dist` 通道单向只读拉取纯 JSON 词库与声明式模板（SHA-256 校验、零静默远端 JS 执行、零遥测），**免重启实时生效**；发现新版汉化补丁时，后台静默预下载对应 Release 便携包并完成整包 SHA-256 + 单文件 CRC-32 校验预装，同时在左上角 Antigravity 徽标右上角与「检查汉化更新」右端亮起跟随系统主题色（`--primary`）的圆点提醒；点击即弹出 **Antigravity 原生风格深浅主题更新弹窗**，支持 **「立即重启并更新」** 零等待自动重打补丁并重开（或「忽略此版本 / 稍后再说」）；内置白名单动态公告异步机翻兜底（默认免 Key `google-gtx`，可选 OpenAI/Ollama，可在原生帮助菜单 / 托盘菜单随时开关），亦支持 `ANTIGRAVITY_I18N_NO_OTA=1` 禁用。 |
 | **免 TUN 联网与更新自愈** | **无需开启全局 TUN 虚拟网卡**（免管理员权限，不干扰公司内网、VPN、WSL / Docker 与游戏）；配套一键启动脚本自动读取 **Windows 系统代理** 或探测常见本地代理端口（`7897` / `10808` / `7890`），同步为 Electron 前端与后台 Go 核心注入代理参数，普通系统代理即可全链路稳定联网；未检测到本地代理时干净走直连 / TUN，同时在官方客户端更新后自动唤醒自愈重打补丁。 |
 | **无损备份与一键还原** | 首次注入前自动备份原版核心为 `app.asar.bak`，支持 **一键还原官方英文原版** 与自动化 Node VM 沙箱回归校验。 |
 
@@ -139,8 +139,8 @@ npm run deploy
 
 如同浏览器翻译插件的「原文 / 译文」切换一样，无需重启客户端即可随时在 **简体中文** 与 **100% 纯净官方英文原文** 间瞬时切换，且**偏好会自动记住**，下次启动仍保持你的选择：
 
-- 顶部标题栏常驻胶囊开关：**`[ 中 | EN ]`**（自动同步深浅色主题，支持点击或横向拖拽滑块切换）
-- 顶部原生菜单栏：**「帮助 → 切换为英文原文 (关闭汉化) / 切换为简体中文 (开启汉化)」**
+- 顶部标题栏常驻胶囊开关：**`[ 中 | EN ]`**（自动同步深浅色主题，支持点击或横向拖拽滑块切换；完整适配新版左上角 **`[ A ▾ ]` 徽标菜单**与旧版经典菜单栏）
+- 原生帮助菜单 / 左上角徽标菜单：**「切换为英文原文 (关闭汉化) / 切换为简体中文 (开启汉化)」**（检查汉化更新入口同时常驻于左上角徽标下拉菜单中，有更新时自动亮起主题色圆点）
 - 系统托盘右键菜单：**「切换为英文原文 (关闭汉化) / 切换为简体中文 (开启汉化)」**
 
 切换会同步作用于主窗口、插件面板、SSH 远程窗口、原生菜单、托盘菜单、系统通知、原生弹窗、更新步骤、WebView 安全弹窗及向导/远程页，状态持久化保存于用户配置目录的 `i18n-cache/state.json` 中。
@@ -172,7 +172,7 @@ flowchart LR
     B --> C["主进程 Hook<br/>(原生菜单 / 托盘 / 弹窗 / 更新自愈)"]
     B --> D["渲染进程确定性引擎<br/>(原型链拦截 + MutationObserver + 上下文消歧)"]
     D --> E["WeakMap 原文追踪<br/>(界面内中英瞬时无损切换)"]
-    C --> F["SHA-256 云端 OTA 热更新<br/>(纯 JSON + 声明式正则，免重启生效)"]
+    C --> F["SHA-256 云端 OTA 与应用内预下载升级<br/>(词库免重启热更 + 补丁原生弹窗一键重启更新)"]
     C -.->|"官方自动更新覆盖后"| B
     G["免 TUN 联网启动<br/>(无需开启全局 TUN · 自动注入前端与 Go 核心代理)"] --> B
 ```
@@ -254,7 +254,7 @@ flowchart LR
   - `restore_antigravity.js`：校验并无损还原 `app.asar.bak` 为官方英文原版
   - `guard_launch.js` / `auto_patch_on_update.js`：免 TUN 代理探测启动与更新自愈
   - `build_clean_engine.js` / `build_ota_pack.js` / `build_portable_release.js`：引擎构建、OTA 包与零依赖便携包构建器
-  - `scan_updates.js` / `verify_engine.js` / `release_version.js`：跟版扫漏、Node VM 回归校验与 SemVer 发版工具
+  - `scan_updates.js` / `verify_engine.js` & `verify/` / `release_version.js`：跟版扫漏、模块化 Node VM 回归校验套件与 SemVer 发版工具
 - `docs/`：架构说明、文件清单与维护指南
 
 ### 常用开发命令

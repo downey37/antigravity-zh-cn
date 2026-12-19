@@ -15,6 +15,11 @@
 4. **2026-11 工程化重构**
    - 将多版历史脚本及 2400+ 行单文件拆分为清晰的 `assets/`、`scripts/engine/`、`build/`、`docs/`。
    - 停止构建脚本硬编码反写 `dictionary.json` 的旧机制，使 `dictionary.json` 成为唯一静态数据源，并新增 `scan_updates.js` 解决客户端升级后基准文件过时、无法发现新增/改名英文的问题。
+5. **2026-11 ~ 2026-12 正式版演进（v0.3 ~ v1.2）**
+   - 引入 `ota-dist` 纯 JSON 云端词库热更（SHA-256 校验、免重启生效）与白名单动态公告异步机翻兜底。
+   - 实现基于 `WeakMap` + 主进程 `_i18nT` 的零重启即时中英切换与深浅主题联动 `[ 中 | EN ]` 胶囊开关，兼容 `v2.37+` 全新左上角 `[ A ▾ ]` 徽标菜单与旧版菜单栏。
+   - 推出免 Node.js 零依赖便携包（Windows / macOS 自动重签名）与免 TUN 双端代理自动探测启动器（`guard_launch.js`）。
+   - 落地 `v1.0 ~ v1.2` 主题色更新提醒圆点、Antigravity 原生风格应用内更新弹窗、后台静默预下载与纯 Node.js 安全 ZIP 一键重启升级链路，并将 `verify_engine.js` 拆分为 `scripts/verify/*` 模块化回归套件。
 
 ---
 
@@ -22,12 +27,14 @@
 
 ```mermaid
 flowchart TD
-    Assets["assets/dictionary.json + attr_dict.json + preserve_list.json"] --> Compiler["scripts/build_clean_engine.js"]
+    Assets["assets/dictionary.json + attr_dict.json + preserve_list.json + ota_rules.json"] --> Compiler["scripts/build_clean_engine.js"]
     Modules["scripts/engine/dynamic_rules + context_rules + split_node_rules + runtime_bootstrap"] --> Compiler
     Compiler -->|"生成"| BuiltI18N["build/i18n.js"]
-    Core["scripts/i18n_core.js"] -->|"读取干净 app.asar.bak"| Patch["主进程钩子 (menu / tray / main / updater / utils / ipc)"]
+    OtaMain["scripts/ota/i18n_ota_main.js"] -->|"内置 dist/i18n_ota.js"| Core["scripts/i18n_core.js"]
+    Core -->|"读取干净 app.asar.bak"| Patch["主进程钩子 (menu / tray / main / updater / utils / ipc)"]
     BuiltI18N --> Core
     Core -->|"打包部署"| Prod["官方 resources/app.asar"]
-    Core -->|"自动回归检查"| Verify["scripts/verify_engine.js"]
-    Cache["Antigravity Cache_Data"] -->|"scan_updates.js --refresh"| Baseline["assets/baseline/bundle_main.js"]
+    OtaDist["GitHub ota-dist + Releases"] -.->|"SHA-256 词库热更 / 后台预下载一键升级"| Prod
+    Core -->|"自动回归检查"| Verify["scripts/verify_engine.js & scripts/verify/*"]
+    Cache["Antigravity Cache_Data"] -->|"scan_updates.js --refresh"| Baseline["assets/baseline/bundle_main.js & version.json"]
 ```

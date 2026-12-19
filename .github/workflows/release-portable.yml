@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '目标 Release Tag（如 v0.4.0，留空则取当前仓库 tag）'
+        description: '目标 Release Tag（如 v1.2.0，留空则取当前仓库 tag）'
         required: false
         default: ''
 

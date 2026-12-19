@@ -8,7 +8,7 @@
 <p><a href="README.md">简体中文</a> | <b>English</b></p>
 
 [![Release](https://img.shields.io/github/v/release/downey37/antigravity-zh-cn?style=flat-square&label=Release&color=0ea5e9)](https://github.com/downey37/antigravity-zh-cn/releases)
-[![Antigravity](https://img.shields.io/badge/Targets-Antigravity%20v2.35.1-blue?style=flat-square)](https://github.com/downey37/antigravity-zh-cn/releases)
+[![Antigravity](https://img.shields.io/badge/Targets-Antigravity%20v2.42.0-blue?style=flat-square)](https://github.com/downey37/antigravity-zh-cn/releases)
 [![Downloads](https://img.shields.io/github/downloads/downey37/antigravity-zh-cn/total?style=flat-square&label=Downloads&color=14b8a6)](https://github.com/downey37/antigravity-zh-cn/releases)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS-0284c7?style=flat-square)](#quick-start)
 [![Portable](https://img.shields.io/badge/Zero--Node%20Portable-No%20Node.js-10b981?style=flat-square)](https://github.com/downey37/antigravity-zh-cn/releases/latest)
@@ -17,9 +17,9 @@
 [![Discussions](https://img.shields.io/github/discussions/downey37/antigravity-zh-cn?style=flat-square&label=Discussions&color=6366f1)](https://github.com/downey37/antigravity-zh-cn/discussions)
 [![License](https://img.shields.io/github/license/downey37/antigravity-zh-cn?style=flat-square&label=License)](LICENSE)
 
-<p><b>A high-coverage, lossless, reversible Simplified Chinese localization suite for the Google Antigravity desktop client — featuring No-TUN networking and Cloud OTA hot-updates.</b></p>
+<p><b>A high-coverage, lossless, reversible Simplified Chinese localization suite for the Google Antigravity desktop client — featuring No-TUN networking, Cloud OTA hot-updates, and one-click in-app upgrades.</b></p>
 
-Current version: **`v1.1.1`** (supports Antigravity client `v2.35.1`)
+Current version: **`v1.2.0`** (supports Antigravity client `v2.42.0`)
 
 [Previews](#ui-previews) · [Features](#key-features) · [Quick Start](#quick-start) · [ZH/EN Toggle](#advanced-features) · [No-TUN Launch](#2-no-tun-launch-windows) · [Architecture](#how-it-works) · [FAQ](#faq) · [Contributing](#contributing)
 
@@ -81,7 +81,7 @@ Current version: **`v1.1.1`** (supports Antigravity client `v2.35.1`)
 | **Full-UI Coverage & Context Disambiguation** | Includes **6570+ static entries + 730+ attribute translations**, dynamic variable templates, and split-node fragment reassembly rules. Uses DOM context to disambiguate homonyms (e.g., `New` badge as `新` vs `新建`, `None` grouping as `不分组` vs reasoning effort as `关闭思考`), skips code blocks, terminals, and user inputs, and preserves brand names (`Antigravity`, `Google Drive`, `Gemini`, `Claude`, `GPT-OSS`). |
 | **Zero-Node Portable & Cross-Platform** | Releases ship a self-contained `-portable.zip` with bundled production dependencies that reuses Antigravity's built-in Electron runtime (`ELECTRON_RUN_AS_NODE=1`) — no Node.js required. Supports **Windows 10 / 11** and **macOS** (with automatic deep local `codesign` re-signing after patching). |
 | **Instant Title-Bar ZH / EN Toggle** | A persistent **`[ 中 \| EN ]`** pill button in the title bar (auto-synced to dark/light themes, clickable or draggable with spring animation, and also accessible via Help menu & system tray) uses a `WeakMap` to track original strings alongside main-process `_i18nT` dynamic bilingual state, switching instantly without restart and **persisting your preference** across restarts. |
-| **Cloud OTA, In-App One-Click Upgrade & Dynamic Notice Auto-MT** | Fetches read-only JSON dictionaries and declarative templates from the `ota-dist` branch on startup (SHA-256 verified, zero silent remote JS execution, zero telemetry) and applies updates **without restarting**; shows a theme-synced accent dot on the top-left Antigravity logo icon and at the right end of "Check i18n Updates" whenever a newer patch release is detected or a background dictionary pack has just auto-synced, supporting **in-app "Update & Restart"** (downloads the Release portable zip after explicit user confirmation, verifies SHA-256 + CRC-32, patches, and relaunches automatically) as well as Manual Download / Skip This Version / Later; includes allowlisted dynamic notice auto-MT fallback (keyless `google-gtx` by default, optional OpenAI/Ollama, toggleable via Help → Auto-Translate Announcements) and supports disabling via `ANTIGRAVITY_I18N_NO_OTA=1`. |
+| **Cloud OTA, In-App One-Click Upgrade & Dynamic Notice Auto-MT** | Fetches read-only JSON dictionaries and declarative templates from the `ota-dist` branch on startup (SHA-256 verified, zero silent remote JS execution, zero telemetry) and applies updates **without restarting**; when a newer patch release is available, silently pre-downloads the Release portable zip in the background with SHA-256 + CRC-32 verification and lights up a theme-synced (`--primary`) accent dot on the top-left Antigravity logo icon and "Check i18n Updates" menu item; clicking opens an **Antigravity-native dark/light modal** with zero-wait **"Restart & Update Now"** (auto-patches and relaunches cleanly, or Skip This Version / Later); includes allowlisted dynamic notice auto-MT fallback (keyless `google-gtx` by default, optional OpenAI/Ollama, toggleable via native Help / tray menu) and supports disabling via `ANTIGRAVITY_I18N_NO_OTA=1`. |
 | **No-TUN Networking & Auto Self-Healing** | **No global TUN virtual adapter needed** (no admin rights required; avoids conflicts with corporate VPNs, WSL/Docker, or games). The companion launcher reads the **Windows system proxy** or probes common local proxy ports (`7897` / `10808` / `7890`) and injects proxy settings into both Electron and the Go backend; falls back cleanly to direct/TUN when no local proxy is found, and auto-repatches after official client updates. |
 | **Lossless Backup & One-Click Restore** | Automatically backs up the original core bundle as `app.asar.bak` before first injection, with **one-click restore to official English** and automated Node VM sandbox verification. |
 
@@ -139,8 +139,8 @@ Before first deployment, the patcher backs up the untouched official bundle as `
 
 Just like a browser page translator's original/translated toggle, you can switch instantaneously between **Simplified Chinese** and **100% pure official English** without restarting the app — and your choice is **automatically remembered** across restarts:
 
-- Persistent title-bar pill button: **`[ 中 | EN ]`** (auto-synced with dark/light themes; click or drag horizontally to toggle)
-- Native menu bar: **Help → 切换为英文原文 (关闭汉化) / 切换为简体中文 (开启汉化)**
+- Persistent title-bar pill button: **`[ 中 | EN ]`** (auto-synced with dark/light themes; click or drag horizontally to toggle; supports both the modern top-left **`[ A ▾ ]` app-logo menu** and the classic menu bar)
+- Native Help menu / top-left logo menu: **切换为英文原文 (关闭汉化) / 切换为简体中文 (开启汉化)** (with "Check i18n Updates" and theme-synced update badge dot integrated directly in the logo menu)
 - System tray context menu: **切换为英文原文 (关闭汉化) / 切换为简体中文 (开启汉化)**
 
 Toggling synchronizes across the main window, plugin panels, SSH remote windows, native menus, tray menu, system notifications, native dialogs, updater status steps, WebView security prompts, and onboarding/remote pages, persisting state to `i18n-cache/state.json` under the user data directory.
@@ -172,7 +172,7 @@ flowchart LR
     B --> C["Main Process Hook<br/>(Menus / Tray / Dialogs / Auto-Heal)"]
     B --> D["Deterministic Renderer Engine<br/>(Prototype Hooks + MutationObserver + Disambiguation)"]
     D --> E["WeakMap Original Tracking<br/>(Lossless Instant ZH/EN Toggle)"]
-    C --> F["SHA-256 Cloud OTA Hot-Update<br/>(Pure JSON + Declarative Regex, Zero Restart)"]
+    C --> F["SHA-256 Cloud OTA & In-App Pre-Download Upgrade<br/>(Zero-Restart Dict Sync + Native Modal One-Click Restart)"]
     C -.->|"After official auto-update"| B
     G["No-TUN Launcher<br/>(No Global TUN · Injects Electron & Go Proxy)"] --> B
 ```
@@ -254,7 +254,7 @@ flowchart LR
   - `restore_antigravity.js`: Verifies and restores `app.asar.bak` back to official English
   - `guard_launch.js` / `auto_patch_on_update.js`: No-TUN proxy-probing launcher & update self-healer
   - `build_clean_engine.js` / `build_ota_pack.js` / `build_portable_release.js`: Engine, OTA pack, and zero-Node portable builders
-  - `scan_updates.js` / `verify_engine.js` / `release_version.js`: Baseline scanner, Node VM regression suite, and SemVer release tool
+  - `scan_updates.js` / `verify_engine.js` & `verify/` / `release_version.js`: Baseline scanner, modular Node VM regression suite, and SemVer release tool
 - `docs/`: Architecture notes, file manifest, and maintenance guides
 
 ### Common Developer Commands

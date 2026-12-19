@@ -23,8 +23,8 @@
 
 | 用途 | 路径 | 说明 |
 | :--- | :--- | :--- |
-| **主静态词库** | `assets/dictionary.json` | 4740+ 条确定性译文 |
-| **属性译文表** | `assets/attr_dict.json` | 450+ 条 HTML 属性 / Tooltip 译文 |
+| **主静态词库** | `assets/dictionary.json` | 6570+ 条确定性译文 |
+| **属性译文表** | `assets/attr_dict.json` | 730+ 条 HTML 属性 / Tooltip 译文 |
 | **保留白名单** | `assets/preserve_list.json` | 不翻译的专有名词列表 |
 | **OTA 规则** | `assets/ota_rules.json` | 云端可热更声明式正则模板 |
 | **新版前端基线** | `assets/baseline/bundle_main.js` | 本地运行 `npm run scan` 后从客户端缓存提取的前端基线（不纳入 Git） |
@@ -32,11 +32,11 @@
 | **动态模板** | `scripts/engine/dynamic_rules.js` | 动态数字、日期、配额、通知模板 |
 | **上下文消歧** | `scripts/engine/context_rules.js` | `New`、`None` 等特定场景识别 |
 | **碎片节点** | `scripts/engine/split_node_rules.js` | React 内联拆分 TextNode 处理 |
-| **运行时调度引擎** | `scripts/engine/runtime_bootstrap.js` | 原型链拦截、`WeakMap` 原文追踪、标题栏 `[ 中 \| EN ]` 开关与菜单注入 |
-| **OTA 与语言状态** | `scripts/ota/i18n_ota_main.js` | 纯 JSON OTA 热更控制器、`state.json` 开关持久化与 `_i18nT` 双语状态广播 |
+| **运行时调度引擎** | `scripts/engine/runtime_bootstrap.js` | 原型链拦截、`WeakMap` 原文追踪、标题栏 `[ 中 \| EN ]` 开关、`v2.37+` 徽标菜单注入、主题色更新提醒圆点与原生风格应用内更新弹窗 |
+| **OTA 与语言状态** | `scripts/ota/i18n_ota_main.js` | 纯 JSON OTA 热更控制器、后台静默预下载与纯 Node 安全 ZIP 升级、`state.json` 开关持久化与 `_i18nT` 双语状态广播 |
 | **打包部署入口** | `build_and_deploy.ps1` | 构建 → 部署 `app.asar` → 自动执行 `verify_engine.js` |
 | **更新扫漏脚本** | `scripts/scan_updates.js` | 支持 `--refresh` 自动从缓存提取最新官方版本脚本并扫描未汉化词条 |
-| **回归测试脚本** | `scripts/verify_engine.js` | 校验 `app.asar` 钩子、VM 引擎、中英切换、OTA、代理探测与还原 |
+| **回归测试套件** | `scripts/verify_engine.js` & `scripts/verify/*` | 模块化回归测试套件，校验 `app.asar` 钩子、VM 引擎、中英切换、OTA、应用内升级弹窗、代理探测与还原 |
 | **便携包构建脚本** | `scripts/build_portable_release.js` | 生成零 Node 依赖便携压缩包及 `.sha256` 校验文件 |
 | **版本发版工具** | `scripts/release_version.js` | 校验 `package.json` / 基线 / `README.md` 一致性并辅助递增三段式版本号 |
 | **一键桌面入口** | `一键修复或更新汉化.bat` / `一键还原官方英文.bat` / `一键免TUN启动.bat` / `*.sh` | 面向普通用户的一键安装、还原与免 TUN 联网启动入口 |
@@ -52,7 +52,7 @@
    - 含变量句子：修改 `scripts/engine/dynamic_rules.js`（或仅纯词库热更可加入 `assets/ota_rules.json`）。
    - 被标签拆散的句子：修改 `scripts/engine/split_node_rules.js`。
    - 特定位置专属含义：修改 `scripts/engine/context_rules.js` 与 `runtime_bootstrap.js`。
-3. 同步在 `scripts/verify_engine.js` 添加一条断言，然后执行：
+3. 同步在 `scripts/verify/test_translation_rules.js`（及对应的 `scripts/verify/*` 用例文件）添加断言，然后执行：
    ```powershell
    npm run deploy
    ```
