@@ -1041,6 +1041,24 @@ async function runAutoMtVerification({ i18nCode, projectRoot }) {
     assert.strictEqual(nuxBodyText.nodeValue, 'Carbon 和 Argon 现已包含在整个 Gemini 权益中，因此你可以使用它们更长时间。');
     assert.strictEqual(ipcRequests.length, 1);
 
+    // 3d2. nux-card with [data-markdown-root] body (real PN markdown renderer) must still allow auto-MT, while inline <code> stays protected
+    const nuxMdCard = new DomElement('DIV');
+    nuxMdCard.setAttribute('data-testid', 'nux-card');
+    const nuxMdRoot = new DomElement('DIV');
+    nuxMdRoot.setAttribute('data-markdown-root', '');
+    const nuxMdP = new DomElement('P');
+    const nuxMdBodyText = makeText('Next-generation preview model rollout for fast workflows.');
+    nuxMdP.appendChild(nuxMdBodyText);
+    const nuxMdCode = new DomElement('CODE');
+    const nuxMdCodeText = makeText('npm run build');
+    nuxMdCode.appendChild(nuxMdCodeText);
+    nuxMdRoot.appendChild(nuxMdP);
+    nuxMdRoot.appendChild(nuxMdCode);
+    nuxMdCard.appendChild(nuxMdRoot);
+    rootDiv.appendChild(nuxMdCard);
+    assert(ipcRequests.includes('Next-generation preview model rollout for fast workflows.'), 'nux-card body inside [data-markdown-root] must trigger auto-MT');
+    assert(!ipcRequests.includes('npm run build'), 'inline <code> inside nux-card markdown body must NOT trigger auto-MT');
+
     // 3e. Onboarding / auth-error / persona auto-MT whitelist positive & negative guards
     const authErrBox = new DomElement('DIV');
     authErrBox.setAttribute('data-testid', 'onboarding-auth-code-error');

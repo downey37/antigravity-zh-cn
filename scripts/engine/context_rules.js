@@ -55,7 +55,10 @@ function createContextRules() {
     ) {
       return false;
     }
-    if (contextEl.closest('code, pre, kbd, samp, var, input, textarea, .font-mono, [data-testid="user-message-content"], [data-markdown-root]')) {
+    if (contextEl.closest('code, pre, kbd, samp, var, input, textarea, .font-mono, [data-testid="user-message-content"]')) {
+      return false;
+    }
+    if (contextEl.closest('[data-markdown-root]') && !contextEl.closest('[data-testid="nux-card"]')) {
       return false;
     }
     return true;
@@ -81,6 +84,7 @@ function createContextRules() {
   function isNewBadgeContext(contextEl) {
     if (!contextEl || !contextEl.closest) return false;
     if (contextEl.closest('[data-testid="sidecar-new-button"]')) return false;
+    if (contextEl.closest('[data-testid="customization-new-badge"], [data-testid*="new-badge"]')) return true;
     if (contextEl.closest('[data-testid="model-selector-panel"]')) return true;
     const pill = contextEl.closest('.bg-secondary.rounded-full, span.bg-secondary.rounded, div.bg-secondary.rounded');
     return Boolean(pill && !pill.matches('button, [role="button"]') && !pill.closest('button, [role="button"]'));

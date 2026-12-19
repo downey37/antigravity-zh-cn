@@ -383,7 +383,10 @@ function antigravityI18nBootstrap(
   function translateContextSensitiveToken(norm, leadWs, trailWs, contextEl) {
     const normLower = norm.toLowerCase();
 
-    // 模型选择器 / 新功能徽章中的 "New" 指“新”（区别于创建按钮“新建”）
+    // 自动化页 "+ New" 创建按钮固定译为“新建”；模型选择器 / 插件卡片新功能徽章译为“新”
+    if ((normLower === 'new' || norm === '新') && contextEl && contextEl.closest && contextEl.closest('[data-testid="sidecar-new-button"]')) {
+      return leadWs + '新建' + trailWs;
+    }
     if ((normLower === 'new' || norm === '新建') && isNewBadgeContext(contextEl)) {
       return leadWs + '新' + trailWs;
     }

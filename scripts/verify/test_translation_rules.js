@@ -345,8 +345,15 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   // 3. New pill vs + New button
   const modelPanel = makeEl({ testid: 'model-selector-panel' });
   const newPill = makeEl({ cls: 'bg-secondary rounded-full', parent: modelPanel });
+  const customizationNewBadge = makeEl({
+    tag: 'SPAN',
+    testid: 'customization-new-badge',
+    cls: 'inline-flex items-center shrink-0 px-1.5 rounded bg-primary/10 text-primary text-xs font-medium'
+  });
   const sidecarNew = makeEl({ testid: 'sidecar-new-button' });
   assert.strictEqual(api.translateString('New', newPill), '新');
+  assert.strictEqual(api.translateString('New', customizationNewBadge), '新');
+  assert.strictEqual(api.translateString('新建', customizationNewBadge), '新');
   assert.strictEqual(api.translateString('New', sidecarNew), '新建');
 
   // 3b. Home greeting carousel (named + unnamed)
@@ -1732,6 +1739,125 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   assert.strictEqual(api.translateString('Explore other marketplace plugins'), '探索插件市场中的其他插件');
   assert.strictEqual(api.translateString('Nothing to export yet.'), '暂无可导出的内容。');
   assert.strictEqual(api.translateString('Could not export GIF.'), '无法导出 GIF。');
+  assert.strictEqual(api.translateString('Refresh plan and quota'), '刷新方案与配额');
+  assert.strictEqual(api.translateString('Refresh models'), '刷新模型列表');
+  assert.strictEqual(api.translateString('Search plugins...'), '搜索插件...');
+  assert.strictEqual(api.translateString('Robotics & Hardware Engineering'), '机器人与硬件工程');
+  assert.strictEqual(
+    api.translateString('Robot simulation, planning and control, human-robot interaction, and hardware engineering.'),
+    '机器人仿真、规划与控制、人机交互及硬件工程。'
+  );
+  assert.strictEqual(
+    api.translateString('Build, deploy, and manage Google Cloud with gcloud CLI safety, IAM/ADC authentication, project onboarding, and grounded docs. Includes Developer Knowledge MCP and on-demand skills for Cloud Run, GKE, BigQuery, Gemini platform, and more.'),
+    '构建、部署与管理 Google Cloud，提供 gcloud CLI 安全校验、IAM/ADC 身份认证、项目引导与权威文档；内置 Developer Knowledge MCP 及 Cloud Run、GKE、BigQuery、Gemini 平台等按需技能。'
+  );
+  assert.strictEqual(
+    api.translateString('Search and retrieve Google Health API documentation and Android Health Connect guides via the Health Developer MCP server.'),
+    '通过 Health Developer MCP 服务检索并获取 Google Health API 文档及 Android Health Connect 指南。'
+  );
+  assert.strictEqual(api.translateString('Floating chat input'), '悬浮对话输入框');
+  assert.strictEqual(api.translateString('Open the Swarm UI'), '打开 Swarm 协作界面');
+  assert.strictEqual(api.translateString('Banked resets vault'), '预留重置次数库');
+  assert.strictEqual(api.translateString('Migrate your stuff?'), '迁移你的配置？');
+  const refreshBtn = makeEl({ tag: 'BUTTON', attrs: { 'aria-label': 'Refresh plan and quota' } });
+  api.translateElementAttrs(refreshBtn);
+  assert.strictEqual(refreshBtn.getAttribute('aria-label'), '刷新方案与配额');
+  const pluginSearchInput = makeEl({ tag: 'INPUT', attrs: { placeholder: 'Search plugins...' } });
+  api.translateElementAttrs(pluginSearchInput);
+  assert.strictEqual(pluginSearchInput.getAttribute('placeholder'), '搜索插件...');
+  assert.strictEqual(api.translateString('See 6 more'), '展开另外 6 项');
+  assert.strictEqual(api.translateString('See 14 more'), '展开另外 14 项');
+  assert.strictEqual(api.translateString('Show 5 more...'), '展开另外 5 项');
+  assert.strictEqual(api.translateString('See 3 more bundles'), '展开另外 3 项');
+  assert.strictEqual(api.translateString('See more in Build with Google'), '查看更多：Google 官方精选');
+  assert.strictEqual(api.translateString('See more in Custom Shelf'), '查看更多：Custom Shelf');
+  assert.strictEqual(api.translateString('<1K users'), '<1K 位用户');
+  assert.strictEqual(api.translateString('1.2K users'), '1.2K 位用户');
+  assert.strictEqual(api.translateString('12K users'), '12K 位用户');
+  assert.strictEqual(api.translateString('5 plugins'), '5 个插件');
+  assert.strictEqual(api.translateString('Suggested prompts'), '推荐提示词');
+  assert.strictEqual(
+    api.translateString('AI design agent & live 2D canvas in Antigravity: turn prompts or running apps into UI screens, design systems (DESIGN.md), 16:9 decks, visual boards, and frontend code.'),
+    'Antigravity 中的 AI 设计智能体与实时 2D 画布：将提示词或运行中的应用转化为界面原型、设计系统 (DESIGN.md)、16:9 演示文稿、视觉看板与前端代码。'
+  );
+
+  // Environment settings buttons, labels & OTA rules
+  assert.strictEqual(api.translateString('+ Add secret'), '+ 添加密钥');
+  assert.strictEqual(api.translateString('+ Add variable'), '+ 添加变量');
+  assert.strictEqual(api.translateString('Add variable'), '添加变量');
+  assert.strictEqual(api.translateString('Env var'), '环境变量');
+  assert.strictEqual(api.translateString('Environment variables'), '环境变量');
+  assert.strictEqual(
+    api.translateString('Environment paused. Click to resume it and load the video.'),
+    '环境已暂停，点击恢复并加载视频。'
+  );
+  assert.strictEqual(
+    api.translateString('Environment paused. Click to resume it and load the image.'),
+    '环境已暂停，点击恢复并加载图片。'
+  );
+  assert.strictEqual(
+    api.translateString('Please fill in all required fields: Name, Value'),
+    '请填写所有必填字段：Name, Value'
+  );
+  assert.strictEqual(api.translateString('Plugin: my-plugin'), '插件：my-plugin');
+  const envNameInput = makeEl({ tag: 'INPUT', attrs: { placeholder: 'e.g. App Environment' } });
+  api.translateElementAttrs(envNameInput);
+  assert.strictEqual(envNameInput.getAttribute('placeholder'), '例如：应用环境');
+
+  // Swarm empty-state concatenated text nodes (split across JS string concatenation around <code>/swarm</code>)
+  assert.strictEqual(
+    api.translateString('Swarms started in this conversation appear here automatically, with their board, members and @mention graph. Start one with '),
+    '在此会话中启动的 Swarm 协作将自动显示于此，包括其消息板、成员列表和 @提及图谱。使用以下指令启动：'
+  );
+  assert.strictEqual(
+    api.translateString('Open this pane from a conversation to see its swarm. Swarms started there appear here automatically; start one with '),
+    '请从会话中打开此面板以查看对应的 Swarm 协作。在会话中启动的协作将自动显示在此处；使用以下指令启动：'
+  );
+  assert.strictEqual(
+    api.translateString('The narrator ('),
+    '摘要记录员 ('
+  );
+  assert.strictEqual(
+    api.translateString(') was stopped. Ask the coordinator to add a new one ('),
+    ') 已被终止。请让协调器添加一个新的记录员 ('
+  );
+
+  // General settings queued-message tooltips, keyboard shortcut hints & descriptions
+  assert.strictEqual(api.translateString('Send after the current tool call.'), '在当前工具调用完成后发送。');
+  assert.strictEqual(api.translateString('Queue until after the current turn.'), '排队等待当前轮次完成后发送。');
+  assert.strictEqual(api.translateString('Enter Sends immediately'), 'Enter 立即发送');
+  assert.strictEqual(api.translateString('Alt+Enter Queues after the turn'), 'Alt+Enter 当前轮次结束后发送');
+  assert.strictEqual(
+    api.translateString('Alt+Enter On empty prompt, sends next in queue'),
+    'Alt+Enter 输入框为空时，发送队列中的下一条'
+  );
+  assert.strictEqual(api.translateString('⌘⏎ Sends immediately'), '⌘⏎ 立即发送');
+  assert.strictEqual(
+    api.translateString('Show how full the context window is next to the send button. Click it for a breakdown.'),
+    '在发送按钮旁显示上下文窗口的占用情况，点击可查看详细构成。'
+  );
+  const sendNowBtn = makeEl({ tag: 'BUTTON', attrs: { title: 'Send after the current tool call.' } });
+  api.translateElementAttrs(sendNowBtn);
+  assert.strictEqual(sendNowBtn.getAttribute('title'), '在当前工具调用完成后发送。');
+
+  // Gemini model NUX callout & marketplace plugin descriptions
+  assert.strictEqual(api.translateString('Introducing Gemini Helium'), '全新推出 Gemini Helium');
+  assert.strictEqual(api.translateString('Introducing Gemini Neon'), '全新推出 Gemini Neon');
+  assert.strictEqual(api.translateString('Introducing Gemini Carbon'), '全新推出 Gemini Carbon');
+  assert.strictEqual(api.translateString('Introducing Gemini Hydrogen'), '全新推出 Gemini Hydrogen');
+  assert.strictEqual(api.translateString('Introducing Gemini Argon'), '全新推出 Gemini Argon');
+  assert.strictEqual(
+    api.translateString('The next evolution of Gemini models for efficient, fast tasks.'),
+    '面向高效、快速任务的下一代 Gemini 模型。'
+  );
+  assert.strictEqual(
+    api.translateString('Rewrite apps or hot paths in Rust one piece at a time and prove identical behavior via profile, bridge, record, diff, fuzz, bench, shadow, and gate.'),
+    '逐步将应用或热点路径重写为 Rust，并通过 profile、bridge、record、diff、fuzz、bench、shadow 和 gate 验证行为一致性。'
+  );
+  assert.strictEqual(
+    api.translateString('3D mechanical & electrical CAD, PCB layout, FEA, CFD, thermal, and circuit simulation with an interactive 3D STEP/STL/GLB viewer. Build parametric parts and assemblies, run real physics solvers, and automate DFM checks.'),
+    '3D 机械与电气 CAD、PCB 布局、FEA、CFD、热分析及电路仿真，内置交互式 3D STEP/STL/GLB 查看器。支持构建参数化零件与装配体、运行真实物理解算器并自动化 DFM 检查。'
+  );
 
   const zhStart = performance.now();
   for (let i = 0; i < 1000; i++) {

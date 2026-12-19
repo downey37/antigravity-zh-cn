@@ -1337,7 +1337,7 @@
     "id": "swarm-exporting-pct"
   },
   {
-    "pattern": "^Show ([\\d,]+) more$",
+    "pattern": "^(?:Show|See) ([\\d,]+) more(?:\\.\\.\\.|…)?$",
     "flags": "i",
     "replace": "展开另外 $1 项",
     "requireAscii": true,
@@ -1356,5 +1356,47 @@
     "replace": "Antigravity 现已向 Google Workspace 账号开放。立即升级到 $1，体验全部功能！",
     "requireAscii": true,
     "id": "workspace-upgrade-capabilities"
+  },
+  {
+    "pattern": "^Please fill in all required fields: (.+)$",
+    "flags": "i",
+    "replace": "请填写所有必填字段：$1",
+    "requireAscii": true,
+    "id": "env-required-fields"
+  },
+  {
+    "pattern": "^Plugin: (.+)$",
+    "flags": "i",
+    "replace": "插件：$1",
+    "requireAscii": true,
+    "id": "env-plugin-source"
+  },
+  {
+    "pattern": "^(\\d+(?:\\.\\d+)?[KMB]\\+?|\\d[\\d,]*\\+) users?$",
+    "flags": "i",
+    "replace": "$1 位用户",
+    "requireAscii": true,
+    "id": "compact-users-count"
+  },
+  {
+    "pattern": "^(\\d[\\d,]*) plugins?$",
+    "flags": "i",
+    "replace": "$1 个插件",
+    "requireAscii": true,
+    "id": "n-plugins-count"
+  },
+  {
+    "pattern": "^See (\\d[\\d,]*) more (?:bundles?|skills?|plugins?|items?)$",
+    "flags": "i",
+    "replace": "展开另外 $1 项",
+    "requireAscii": true,
+    "id": "see-n-more-noun"
+  },
+  {
+    "pattern": "^See more in (.+)$",
+    "flags": "i",
+    "replace": "查看更多：$1",
+    "requireAscii": true,
+    "id": "see-more-in-shelf"
   }
 ]
