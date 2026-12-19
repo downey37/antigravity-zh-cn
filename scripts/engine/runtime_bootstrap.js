@@ -74,7 +74,12 @@ function antigravityI18nBootstrap(
     typeof window !== 'undefined' ? window.__ANTIGRAVITY_I18N_UPDATE_BADGE__ : null
   );
   let dictGeneration = 0;
-  const CONTEXT_UPGRADE_ZH_SET = new Set(['新建', '无', '关闭思考', '请求审核', '全自动', '自动', '下一步', '全机', '独立窗口', '读取操作']);
+  const CONTEXT_UPGRADE_ZH_SET = new Set([
+    '新建', '无', '关闭思考', '请求审核', '全自动', '极速', '自动', '下一步', '上一步',
+    '全机', '独立窗口', '读取操作', '返回', '视图', '原始文本', '已读取', '完成',
+    '打开', '运行中', '全局', '必填', '恢复', '正在处理', '关闭', '显示', '取消录制',
+    '置顶此会话', '取消置顶此会话'
+  ]);
   const ORIG_TEXT = typeof WeakMap === 'function' ? new WeakMap() : null;
   const ORIG_ATTRS = typeof WeakMap === 'function' ? new WeakMap() : null;
   const LEXICAL_PRESET_PROMPTS = [
@@ -86,7 +91,7 @@ function antigravityI18nBootstrap(
     {
       command: 'plugin',
       en: 'Create a plugin that ...',
-      zh: '创建一个插件，功能是...'
+      zh: '创建一个插件，功能是…'
     },
     {
       command: 'migrate-workflows',
@@ -357,6 +362,29 @@ function antigravityI18nBootstrap(
     isAutomationStandaloneContext,
     isAutomationReadsContext,
     isAutomationDetailOrListContext,
+    isBrowserBackContext,
+    isWizardBackContext,
+    isTitleMenuBarContext,
+    isActionButtonContext,
+    isCarouselNavContext,
+    isMediaModalNavContext,
+    isCodeBlockRawContext,
+    isCredentialHeaderContext,
+    isPermissionActionReadContext,
+    isDoneStatusContext,
+    isSideQuestionOpenStatusContext,
+    isPrOpenStateContext,
+    isApiKeyActiveContext,
+    isAgentAvailabilityActiveContext,
+    isCloudRegionGlobalContext,
+    getContextualToLabel,
+    isSystemPermissionRequiredContext,
+    isWindowControlRestoreContext,
+    getWorkingContextLabel,
+    isDismissIgnoreContext,
+    isSideQuestionOriginShowContext,
+    isVoiceCancelRecordingContext,
+    isPinConversationOnlyContext,
     getSettingsPageSubtitleContainer,
     isAutoMtEligibleContext
   } = CONTEXT_RULES_FACTORY();
@@ -412,7 +440,7 @@ function antigravityI18nBootstrap(
     if (
       (
         normLower === 'request review' || normLower === 'require review' || norm === '请求审核' ||
-        normLower === 'turbo' || norm === '全自动' ||
+        normLower === 'turbo' || norm === '极速' || norm === '全自动' ||
         normLower === 'auto' || norm === '自动'
       ) &&
       isPermissionPresetContext(contextEl)
@@ -420,8 +448,8 @@ function antigravityI18nBootstrap(
       if (normLower === 'request review' || normLower === 'require review' || norm === '请求审核') {
         return leadWs + '请求审核 (Request Review)' + trailWs;
       }
-      if (normLower === 'turbo' || norm === '全自动') {
-        return leadWs + '全自动 (Turbo)' + trailWs;
+      if (normLower === 'turbo' || norm === '极速' || norm === '全自动') {
+        return leadWs + '极速 (Turbo)' + trailWs;
       }
       if (normLower === 'auto' || norm === '自动') {
         return leadWs + '自动 (Auto)' + trailWs;
@@ -491,6 +519,110 @@ function antigravityI18nBootstrap(
       if (delMatch) {
         return leadWs + `删除 ${delMatch[1]}` + trailWs;
       }
+    }
+
+    // 1. "Back": 浏览器后退 / 向导上一步 / 其余返回
+    if (normLower === 'back' || norm === '返回') {
+      if (isBrowserBackContext(contextEl)) return leadWs + '后退' + trailWs;
+      if (isWizardBackContext(contextEl)) return leadWs + '上一步' + trailWs;
+    }
+
+    // 2. "View": 动作按钮译为“查看”，顶部菜单栏保持“视图”
+    if (normLower === 'view' || norm === '视图') {
+      if (isTitleMenuBarContext(contextEl)) return leadWs + '视图' + trailWs;
+      if (isActionButtonContext(contextEl)) return leadWs + '查看' + trailWs;
+    }
+
+    // 3. "Next" / "Previous": 轮播图（下一张/上一张）、媒体弹窗（下一个/上一个）
+    if (normLower === 'next' || norm === '下一步') {
+      if (isCarouselNavContext(contextEl)) return leadWs + '下一张' + trailWs;
+      if (isMediaModalNavContext(contextEl)) return leadWs + '下一个' + trailWs;
+    }
+    if (normLower === 'previous' || norm === '上一步') {
+      if (isCarouselNavContext(contextEl)) return leadWs + '上一张' + trailWs;
+      if (isMediaModalNavContext(contextEl)) return leadWs + '上一个' + trailWs;
+    }
+
+    // 4. "Raw": 代码块预览切换译为“源码”，文件视图默认“原始文本”
+    if ((normLower === 'raw' || norm === '原始文本') && isCodeBlockRawContext(contextEl)) {
+      return leadWs + '源码' + trailWs;
+    }
+
+    // 5. "Header": HTTP 凭据认证方式译为“标头”（侧栏无障碍属性由 ATTR_DICT 译为“标题栏”）
+    if (normLower === 'header' && isCredentialHeaderContext(contextEl)) {
+      return leadWs + '标头' + trailWs;
+    }
+
+    // 6. "Read": GitHub 权限勾选框/动作下拉译为“读取”，已完成工具步骤保持“已读取”
+    if ((normLower === 'read' || norm === '已读取') && isPermissionActionReadContext(contextEl)) {
+      return leadWs + '读取' + trailWs;
+    }
+
+    // 7. "Done": 非按钮状态标签/步骤计划/工具组译为“已完成”，动作按钮保持“完成”
+    if ((normLower === 'done' || norm === '完成') && isDoneStatusContext(contextEl)) {
+      return leadWs + '已完成' + trailWs;
+    }
+
+    // 8. "Open": 临时提问列表行状态译为“已打开”，PR 审阅图标 sr-only 译为“已开启”
+    if (normLower === 'open' || norm === '打开') {
+      if (isSideQuestionOpenStatusContext(contextEl)) return leadWs + '已打开' + trailWs;
+      if (isPrOpenStateContext(contextEl)) return leadWs + '已开启' + trailWs;
+    }
+
+    // 9. "Active": API Key 徽章译为“使用中”，智能体在线状态点译为“可用”
+    if (normLower === 'active' || norm === '运行中') {
+      if (isApiKeyActiveContext(contextEl)) return leadWs + '使用中' + trailWs;
+      if (isAgentAvailabilityActiveContext(contextEl)) return leadWs + '可用' + trailWs;
+    }
+
+    // 10. "Global": Google Cloud 区域单选框译为“全球”，其余作用域保持“全局”
+    if ((normLower === 'global' || norm === '全局') && isCloudRegionGlobalContext(contextEl)) {
+      return leadWs + '全球' + trailWs;
+    }
+
+    // 11. "To"（区分大小写）: 仅在电脑操控确认卡（收件人）与上传权限详情（目标）触发，绝不误伤普通英文
+    if (norm === 'To') {
+      const toZh = getContextualToLabel(contextEl);
+      if (toZh) return leadWs + toZh + trailWs;
+    }
+
+    // 12. "Required": macOS 系统权限状态徽章译为“必需”，表单保持“必填”
+    if ((normLower === 'required' || norm === '必填') && isSystemPermissionRequiredContext(contextEl)) {
+      return leadWs + '必需' + trailWs;
+    }
+
+    // 13. "Restore": 窗口控制最大化/还原按钮译为“还原”，归档会话保持“恢复”
+    if ((normLower === 'restore' || norm === '恢复') && isWindowControlRestoreContext(contextEl)) {
+      return leadWs + '还原' + trailWs;
+    }
+
+    // 14. "Working": 子智能体分组标题“运行中”、收件箱分区/Feed 状态胶囊“进行中”，运行态保持“正在处理”
+    if (normLower === 'working' || norm === '正在处理') {
+      const workZh = getWorkingContextLabel(contextEl);
+      if (workZh) return leadWs + workZh + trailWs;
+    }
+
+    // 15. "Dismiss": 电脑操控确认/停止提示译为“忽略”，其余横幅/Toast 保持“关闭”
+    if ((normLower === 'dismiss' || norm === '关闭') && isDismissIgnoreContext(contextEl)) {
+      return leadWs + '忽略' + trailWs;
+    }
+
+    // 16. "Show": 临时提问来源跳转按钮译为“查看”
+    if ((normLower === 'show' || norm === '显示') && isSideQuestionOriginShowContext(contextEl)) {
+      return leadWs + '查看' + trailWs;
+    }
+
+    // 17. "Cancel recording": 语音听写条译为“取消录音”，快捷键录制保持“取消录制”
+    if ((normLower === 'cancel recording' || norm === '取消录制') && isVoiceCancelRecordingContext(contextEl)) {
+      return leadWs + '取消录音' + trailWs;
+    }
+
+    // 18. "Pin/Unpin This Conversation": 与“置顶整个项目/工作区”并列菜单中译为“仅置顶此会话/仅取消置顶此会话”
+    if ((normLower === 'pin this conversation' || norm === '置顶此会话') && isPinConversationOnlyContext(contextEl)) {
+      return leadWs + '仅置顶此会话' + trailWs;
+    }
+    if ((normLower === 'unpin this conversation' || norm === '取消置顶此会话') && isPinConversationOnlyContext(contextEl)) {
+      return leadWs + '仅取消置顶此会话' + trailWs;
     }
 
     return null;
@@ -567,7 +699,7 @@ function antigravityI18nBootstrap(
       const stemHit = stem ? lookupExact(stem, stem) : null;
       if (stemHit) {
         const hasEllipsis = stemHit.endsWith('...') || stemHit.endsWith('…');
-        return stemHit + (hasEllipsis ? '' : '...');
+        return stemHit + (hasEllipsis ? '' : '…');
       }
     } else if (norm.endsWith('.')) {
       const stem = norm.slice(0, -1).trim();
@@ -1474,7 +1606,7 @@ function antigravityI18nBootstrap(
 
   function getOtaMenuItemLabel() {
     if (UPDATE_BADGE_STATE && UPDATE_BADGE_STATE.installingVersion) {
-      return I18N_ENABLED ? '正在更新汉化补丁...' : 'Updating i18n Patch...';
+      return I18N_ENABLED ? '正在更新汉化补丁…' : 'Updating i18n Patch...';
     }
     return I18N_ENABLED ? '检查汉化更新' : 'Check i18n Updates';
   }
@@ -1936,9 +2068,13 @@ function antigravityI18nBootstrap(
       label === '检查更新' ||
       label === 'Check for Updates' ||
       label === '正在检查更新...' ||
+      label === '正在检查更新…' ||
       label === 'Checking for Updates...' ||
+      label === 'Checking for Updates…' ||
       label === '正在下载更新...' ||
+      label === '正在下载更新…' ||
       label === 'Downloading Update...' ||
+      label === 'Downloading Update…' ||
       label === '重启以更新' ||
       label === 'Restart to Update'
     );
@@ -2158,7 +2294,7 @@ function antigravityI18nBootstrap(
     let titleText = modalT('检查汉化更新', 'Check i18n Updates');
     let subText = modalT('Antigravity 简体中文汉化补丁', 'Antigravity Simplified Chinese Patch');
     if (status === 'loading') {
-      titleText = modalT('正在检查汉化更新...', 'Checking for i18n Updates...');
+      titleText = modalT('正在检查汉化更新…', 'Checking for i18n Updates...');
       subText = modalT('正在连接云端清单，请稍候', 'Fetching latest manifest...');
     } else if (status === 'upgrading') {
       titleText = modalT(`正在下载汉化补丁 v${stateObj.version || ''}`, `Updating i18n Patch v${stateObj.version || ''}`);
@@ -2216,8 +2352,8 @@ function antigravityI18nBootstrap(
         'span',
         null,
         status === 'upgrading'
-          ? modalT('正在下载并校验便携更新包，完成后自动重启...', 'Downloading and verifying portable update package...')
-          : modalT('正在向云端检查词库与补丁版本...', 'Checking dictionary and patch versions...')
+          ? modalT('正在下载并校验便携更新包，完成后自动重启…', 'Downloading and verifying portable update package...')
+          : modalT('正在向云端检查词库与补丁版本…', 'Checking dictionary and patch versions...')
       ));
       body.appendChild(loadRow);
     } else if (isEngineStatus) {
@@ -2336,13 +2472,13 @@ function antigravityI18nBootstrap(
         setModalPrimaryLoading(
           btn,
           isReady
-            ? modalT('正在准备重启更新...', 'Preparing restart...')
-            : modalT(`正在下载并校验 v${displayVer}...`, `Downloading v${displayVer}...`)
+            ? modalT('正在准备重启更新…', 'Preparing restart...')
+            : modalT(`正在下载并校验 v${displayVer}…`, `Downloading v${displayVer}...`)
         );
         Promise.resolve(otaBridge.installEngineUpdate(engineInfo))
           .then((upgRes) => {
             if (upgRes && upgRes.status === 'restarting') {
-              setModalPrimaryLoading(btn, modalT('准备完成，正在重启...', 'Restarting Antigravity...'));
+              setModalPrimaryLoading(btn, modalT('准备完成，正在重启…', 'Restarting Antigravity...'));
               return;
             }
             updateModalLocked = false;

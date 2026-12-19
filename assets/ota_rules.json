@@ -625,14 +625,14 @@
   {
     "pattern": "^Adding (.+?)\\.\\.\\.$",
     "flags": "i",
-    "replace": "正在添加 $1...",
+    "replace": "正在添加 $1…",
     "requireAscii": true,
     "id": "adding-item-dots"
   },
   {
     "pattern": "^Enabling (.+?)\\.\\.\\.$",
     "flags": "i",
-    "replace": "正在启用 $1...",
+    "replace": "正在启用 $1…",
     "requireAscii": true,
     "id": "enabling-item-dots"
   },
@@ -996,7 +996,7 @@
   {
     "pattern": "^Retrying transcription \\(attempt (\\d+)\\)\\.\\.\\.$",
     "flags": "i",
-    "replace": "正在重试转写（第 $1 次尝试）...",
+    "replace": "正在重试转写（第 $1 次尝试）…",
     "requireAscii": true,
     "id": "retrying-transcription-n"
   },
@@ -1178,7 +1178,7 @@
   {
     "pattern": "^Connecting to ([^.!?\\n]{1,60})\\.\\.\\.$",
     "flags": "i",
-    "replace": "正在连接到 $1...",
+    "replace": "正在连接到 $1…",
     "requireAscii": true,
     "id": "connecting-to-host"
   },

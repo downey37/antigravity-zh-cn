@@ -56,7 +56,7 @@ function translateSplitTextNode(node, val, parent) {
   // 7. 开发者模式运行参数拆分节点
   if (val === 'Current parameter: ') return '当前参数：';
   if (val === '. Active workspace URI: ') return '。当前工作区 URI：';
-  if (val === ' (still loading\u2026)' || val === ' (still loading...)') return '（仍在加载...）';
+  if (val === ' (still loading\u2026)' || val === ' (still loading...)') return '（仍在加载…）';
 
   // 8. 模型配额剩余百分比拆分节点：{f} + "% left"
   if (
@@ -75,6 +75,28 @@ function translateSplitTextNode(node, val, parent) {
     if (menuEl && /Add Context|添加上下文|Actions|操作|Mentions|云端硬盘|Drive/.test(menuText)) {
       return `${browserMatch[1]}浏览器${browserMatch[2]}`;
     }
+  }
+
+  // 9.5 内联富文本链接/粗体语序优化（必须位于规则 #10 之前，防止孤立句号被提前截胡）
+  if (val === 'Select the latest snapshot from the ') return '从 ';
+  if (val === '.' && !node.nextSibling && /(?:从 |Select the latest snapshot from the ).*(?:快速选择器|快捷选择面板|quick pick)/i.test(parentText)) {
+    return ' 中选择最新快照。';
+  }
+  if (val === 'Messages now send immediately. Configure in ') return '消息现在会立即发送。可在 ';
+  if (val === '.' && !node.nextSibling && /(?:消息现在会立即发送。可在 |Messages now send immediately\. Configure in )/.test(parentText)) {
+    return ' 中配置。';
+  }
+  if (val === 'in a terminal' && parent.parentElement && /Run|运行/.test(parent.parentElement.textContent || '')) {
+    return '（在终端中）';
+  }
+  if (val === ' when working in these conversations.' && /Also includes|同时包含/.test(parentText)) {
+    return '（在这些会话中工作时）。';
+  }
+  if (val === ' when working in this project.' && /Also includes|同时包含/.test(parentText)) {
+    return '（在此项目中工作时）。';
+  }
+  if (val === ' in the top menu.' && /Go to |前往 /.test(parentText)) {
+    return '（位于顶部菜单）。';
   }
 
   // 10. 设置页中文句末孤立英文句号（如 <a>文档指南</a>. / （仍在加载…）.）
@@ -358,15 +380,18 @@ function translateSplitTextNode(node, val, parent) {
     return /[。！？.]$/.test(prevText) ? ' ' : '。';
   }
 
-  // 25. 自动化详情页概览句拆分节点："Runs " + schedule + " in " + project + " with " + model + " on this computer."
-  if (
-    parent.closest &&
-    parent.closest('[data-testid="automation-settings"]') &&
-    /^(?:Runs|运行计划：)/.test(parentText)
-  ) {
-    if (val === 'Runs') return '运行计划：';
+  // 25. 自动化详情页概览句拆分节点（兼容旧无空格及新版 GK 带空格文本节点 + 6 组变体）
+  const isAutoOverview =
+    (parent.closest && parent.closest('[data-testid="automation-settings"]')) ||
+    (parent.querySelector && Boolean(parent.querySelector('[data-testid="automation-schedule-value"]')));
+  if (isAutoOverview && /^(?:Runs(?:\s|$)|运行计划：)/.test(parentText)) {
+    if (val === 'Runs ' || val === 'Runs') return '运行计划：';
+    if (val === ' in ') return '，位于 ';
     if (val === 'in') return '，位于';
+    if (val === ' with ') return '，使用 ';
     if (val === 'with') return '，使用';
+    if (val === ' on this computer, ') return '（本机运行），';
+    if (val === ' on this computer.') return '（本机运行）。';
     if (val === ' ') {
       const prevTxt = node.previousSibling ? (node.previousSibling.textContent || '').trim() : '';
       const nextTxt = node.nextSibling ? (node.nextSibling.textContent || '').trim() : '';
@@ -446,8 +471,8 @@ function translateSplitTextNode(node, val, parent) {
     return `${waitingMatch[1] || ' '}项等待中${waitingMatch[2]}`;
   }
 
-  // 29. 删除项目/工作区确认弹窗尾缀："This will permanently delete " + <strong>{n}</strong> + " within it."
-  if (val === 'within it.' && /This will permanently delete|永久删除/.test(parentText)) {
+  // 29. 删除项目/工作区确认弹窗尾缀（兼容旧无前导空格与新版 GK 带前导空格 " within it."）
+  if (/^\s*within it\.$/.test(val) && /This will permanently delete|永久删除/.test(parentText)) {
     return '。';
   }
 
@@ -473,6 +498,121 @@ function translateSplitTextNode(node, val, parent) {
     /(?:Reset \(|重置（)/.test(parentText)
   ) {
     return ' 条已清除）';
+  }
+
+  // 32. 浮动输入栏附件/批注徽标（兼容直接文本节点与外包 sr-only span）
+  if (parent.closest && parent.closest('[data-testid="aux-pane-floating-composer-attachment-badge"]')) {
+    if (/^\s*Attached\s*$/i.test(val)) return ' 个附件';
+  }
+  if (parent.closest && parent.closest('[data-testid="aux-pane-floating-composer-comment-badge"]')) {
+    if (/^\s*Comments?\s*$/i.test(val)) return ' 条批注';
+  }
+
+  // 33. 卡片堆叠计数：<span data-testid="card-deck-counter"><span>Card </span>2 of 5</span>
+  if (parent.closest && parent.closest('[data-testid="card-deck-counter"]')) {
+    const deckMatch = val.match(/^(\s*)(\d+)\s+of\s+(\d+)(\s*)$/i);
+    if (deckMatch) return `${deckMatch[1]}第 ${deckMatch[2]} / ${deckMatch[3]} 张${deckMatch[4]}`;
+  }
+
+  // 34. Cron 定时计划摘要（Daily/Weekdays/Weekly on $DAY$ around $TIME$）
+  if (/^(?:(?:Weekly|Daily|Weekdays)\b|每周|每天|工作日)/.test(parentText) && /\baround\b|约 /.test(parentText)) {
+    if (val === ' on ') return ' ';
+    if (val === ' around ') return ' 约 ';
+  }
+  const cronTimeMatch = val.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (
+    cronTimeMatch &&
+    parent.parentElement &&
+    /^(?:(?:Weekly|Daily|Weekdays)\b|每周|每天|工作日)/.test(parent.parentElement.textContent || '') &&
+    /\baround\b|约 /.test(parent.parentElement.textContent || '')
+  ) {
+    const h = Number(cronTimeMatch[1]);
+    const min = cronTimeMatch[2];
+    const isAm = cronTimeMatch[3].toUpperCase() === 'AM';
+    if (h === 12) return isAm ? `凌晨 00:${min}` : (min === '00' ? '中午 12:00' : `下午 12:${min}`);
+    return isAm ? `${h <= 5 ? '凌晨' : '上午'} ${h}:${min}` : `${h >= 6 && h <= 11 ? '晚上' : '下午'} ${h}:${min}`;
+  }
+
+  // 35. 预留重置确认弹窗（含与不含到期日变体）
+  if (val === ' back to 100% using your banked reset (') {
+    return ' 恢复至 100%，本次将使用你的预留重置（';
+  }
+  if (val === ' back to 100% using your soonest-expiring banked reset (') {
+    return ' 恢复至 100%，本次将使用你最快过期的预留重置（';
+  }
+  const bankedExpMatch = val.match(/^,\s*expires\s+(.+?)\)\.\s*You will have\s*$/i);
+  if (bankedExpMatch) {
+    return `，${bankedExpMatch[1]} 到期）。使用后还将剩余 `;
+  }
+  if (val === '). You will have ') {
+    return '）。使用后还将剩余 ';
+  }
+  if (val === ' remaining afterwards.' && /预留重置|banked reset/i.test(parentText)) {
+    return '。';
+  }
+
+  // 36. 账号标签页切换与默认账号引导
+  const signedAsAddMatch = val.match(/^Signed in as\s+(.+?)\.\s*To use another account,\s*add it in the\s*$/i);
+  if (signedAsAddMatch) {
+    return `当前登录账号：${signedAsAddMatch[1]}。如需使用其他账号，请在 `;
+  }
+  if (val === ' and make it the default.' && /当前登录账号：|Signed in as /.test(parentText)) {
+    return ' 中添加并将其设为默认。';
+  }
+  if (val === 'To switch accounts, sign out in the ') {
+    return '如需切换账号，请在 ';
+  }
+  if (val === ' and sign in again.' && /如需切换账号，请在|To switch accounts, sign out in the/.test(parentText)) {
+    return ' 中退出登录，然后重新登录。';
+  }
+
+  // 37. 规则/技能跨项目保存前缀与 Google Cloud WIF 引导
+  if (val === 'Also saved in ' && node.nextSibling) {
+    return '也已保存在 ';
+  }
+  if (val === 'Use this option if your administrator has provided you with a Google Cloud ') {
+    return '如果你的管理员向你提供了 Google Cloud ';
+  }
+  if (val === ' URL' && /Workforce Identity Federation/.test(parentText)) {
+    return ' URL，请使用此选项';
+  }
+
+  // 38. 额外 GK 纯槽位拆分节点修复（删除确认、Chrome Cookie、分支提交、站内搜索、权限主体、自动化归属与空目录提示）
+  if (val === 'Are you sure you want to delete the workspace ') return '确定要删除工作区 ';
+  if (val === 'Are you sure you want to delete the project ') return '确定要删除项目 ';
+  if (val === '?' && !node.nextSibling && /确定要删除|Are you sure you want to delete/.test(parentText)) {
+    return ' 吗？';
+  }
+  if (val === 'Chrome blocked cookie access while running. Open ') {
+    return 'Chrome 在运行期间阻止了 Cookie 访问。请在 Chrome 中打开 ';
+  }
+  if (val === ' in Chrome, turn on remote debugging, then try again.') {
+    return '，开启远程调试，然后重试。';
+  }
+  const commitToBranchMatch = val.match(/^Commit\s+(\d+)\s+file changes?\s+to\s+$/i);
+  if (commitToBranchMatch && node.nextSibling) {
+    return `将 ${commitToBranchMatch[1]} 项文件更改提交到 `;
+  }
+  if (val === 'Searching ' && /\s+for\s+["\u201c]| 上搜索“/.test(parentText)) return '正在 ';
+  if (val === 'Searched ' && /\s+for\s+["\u201c]| 上搜索“/.test(parentText)) return '已在 ';
+  const domainForQueryMatch = val.match(/^\s+for\s+["\u201c](.+?)["\u201d]$/);
+  if (domainForQueryMatch && /^(?:Searching |Searched |正在 |已在 )/.test(parentText)) {
+    return ` 上搜索“${domainForQueryMatch[1]}”`;
+  }
+  if (val === ' for ' && /^(?:Agent can |智能体可以 )/.test(parentText)) return '，适用于 ';
+  if (val === 'This project was created for the ' && /automation\.|自动化任务/.test(parentText)) {
+    return '此项目是为以下自动化任务创建的：';
+  }
+  if (val === ' automation.' && /此项目是为以下自动化任务创建的：|This project was created for the /.test(parentText)) {
+    return '。';
+  }
+  if (val === 'Runs a command in ' && /always on\.|始终开启/.test(parentText)) {
+    return '运行命令于 ';
+  }
+  const noCatalogItemMatch = val.match(/^No\s+(bundle|plugin|app)\s+found for\s+$/i);
+  if (noCatalogItemMatch && node.nextSibling) {
+    const nounMap = { bundle: '插件包', plugin: '插件', app: '应用' };
+    return `未找到对应${nounMap[noCatalogItemMatch[1].toLowerCase()]}：`;
   }
 
   return null;

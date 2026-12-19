@@ -470,6 +470,231 @@ function createContextRules() {
     );
   }
 
+  function hasDescendantInput(container, predicate) {
+    if (!container) return false;
+    const queue = [];
+    const pushChildren = (node) => {
+      const list = node.children || node.childNodes;
+      if (!list) return;
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        if (c && c.nodeType === 1) queue.push(c);
+      }
+    };
+    pushChildren(container);
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      if (cur.nodeName === 'INPUT' && (!predicate || predicate(cur))) return true;
+      pushChildren(cur);
+    }
+    return false;
+  }
+
+  function isBrowserBackContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(
+      contextEl.closest('[data-testid="builtin-browser-back"], [data-testid="webview-context-menu-back"]')
+    );
+  }
+
+  function isWizardBackContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(
+      contextEl.closest('[data-testid="new-sidecar-back"], [data-testid="declared-permissions-modal"]')
+    );
+  }
+
+  function isTitleMenuBarContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(
+      contextEl.closest('[data-testid="title-menu-bar"], [data-testid="title-menu-bar-item"]')
+    );
+  }
+
+  function isActionButtonContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(contextEl.closest('button, [role="button"]')) && !isTitleMenuBarContext(contextEl);
+  }
+
+  function isCarouselNavContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(contextEl.closest('.carousel'));
+  }
+
+  function isMediaModalNavContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(
+      contextEl.closest(
+        '[data-testid="media-modal-next"], ' +
+        '[data-testid="media-modal-previous"], ' +
+        '[data-testid="media-modal"]'
+      )
+    );
+  }
+
+  function isCodeBlockRawContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(
+      contextEl.closest('[data-testid="code-block-raw-button"], [data-testid="code-block-preview-toggle"]')
+    );
+  }
+
+  function isCredentialHeaderContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(
+      contextEl.closest('[data-testid="credential-auth-pill"], [data-testid="chat-credential-card"]')
+    );
+  }
+
+  function isPermissionActionReadContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    const lbl = contextEl.closest('label');
+    if (lbl && hasDescendantInput(lbl)) return true;
+    const btn = contextEl.closest('button');
+    if (btn && typeof btn.getAttribute === 'function' && btn.getAttribute('aria-expanded') !== null) {
+      const aria = btn.getAttribute('aria-label') || '';
+      const parentTxt = (btn.parentElement && btn.parentElement.textContent) || '';
+      if (
+        /pull request|issue|action|permission|操作|权限/i.test(aria) ||
+        /Agent can|智能体可以|智能体可对|Update|Merge|Approve|Create|Delete|更新|合并|批准/i.test(parentTxt)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function isDoneStatusContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    if (contextEl.closest('button, [role="button"]')) return false;
+    if (contextEl.closest('[data-testid="step-plan-item"], [data-testid="step-plan"]')) return true;
+    if (isRuntimeStatusContext(contextEl)) return true;
+    if (contextEl.closest('[data-testid="feed-card"], [data-testid="feed-details"]')) return true;
+    return false;
+  }
+
+  function isSideQuestionOpenStatusContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(contextEl.closest('[data-testid="side-question-row-detail"]'));
+  }
+
+  function isPrOpenStateContext(contextEl) {
+    if (!contextEl || contextEl.nodeType !== 1 || !hasClass(contextEl, 'sr-only')) return false;
+    let prev = contextEl.previousElementSibling;
+    if (prev === undefined) {
+      prev = contextEl.previousSibling;
+      while (prev && prev.nodeType !== 1) prev = prev.previousSibling;
+    }
+    return Boolean(prev && typeof prev.getAttribute === 'function' && prev.getAttribute('data-review-state') === 'open');
+  }
+
+  function isApiKeyActiveContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(
+      contextEl.closest('[data-testid="api-keys-status-badge"], [data-testid="gemini-api-key-row"]')
+    );
+  }
+
+  function isAgentAvailabilityActiveContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(
+      contextEl.closest('[data-testid="agent-status-dot"], [data-testid="sidebar-agent-hover-card-status"]')
+    );
+  }
+
+  function isCloudRegionGlobalContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    const lbl = contextEl.closest('label');
+    if (
+      lbl &&
+      hasDescendantInput(lbl, (inp) => {
+        if (typeof inp.getAttribute !== 'function') return false;
+        return inp.getAttribute('type') === 'radio' && inp.getAttribute('value') === 'global';
+      })
+    ) {
+      return true;
+    }
+    const rg = contextEl.closest('[role="radiogroup"]');
+    if (rg && /United States|美国/.test(rg.textContent || '') && /Europe|欧洲/.test(rg.textContent || '')) {
+      return true;
+    }
+    return false;
+  }
+
+  function getContextualToLabel(contextEl) {
+    if (!contextEl || !contextEl.closest) return null;
+    if (contextEl.closest('[data-testid="computer-confirmation-card"]')) return '收件人';
+    if (contextEl.closest('[data-testid="permission-upload-details"]')) return '目标';
+    return null;
+  }
+
+  function isSystemPermissionRequiredContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(contextEl.closest('[data-testid*="computer-permissions-badge-"]'));
+  }
+
+  function isWindowControlRestoreContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(
+      contextEl.closest('[data-testid="window-control-maximize"], [data-testid="custom-window-controls"]')
+    );
+  }
+
+  function getWorkingContextLabel(contextEl) {
+    if (!contextEl || !contextEl.closest) return null;
+    if (contextEl.closest('[data-testid="subagent-group-title"]')) return '运行中';
+    const sh = contextEl.closest('[data-testid="section-header"]');
+    if (sh && typeof sh.getAttribute === 'function' && sh.getAttribute('data-section-id') === 'inbox-working') {
+      return '进行中';
+    }
+    if (
+      contextEl.closest('[data-testid="feed-card"], [data-testid="feed-details"]') &&
+      !contextEl.closest('[data-testid="feed-card-now-doing"]')
+    ) {
+      return '进行中';
+    }
+    return null;
+  }
+
+  function isDismissIgnoreContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(
+      contextEl.closest('[data-testid="computer-confirmation-card"], [data-testid="computer-stop-all-notice"]')
+    );
+  }
+
+  function isSideQuestionOriginShowContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(contextEl.closest('[data-testid="side-question-origin"]'));
+  }
+
+  function isVoiceCancelRecordingContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    if (contextEl.closest('[data-testid="inline-keybinding-recorder"]')) return false;
+    const btn = contextEl.closest('button, [role="button"]') || contextEl;
+    const bar = btn.parentElement;
+    if (!bar) return false;
+    const list = bar.children || bar.childNodes || [];
+    for (let i = 0; i < list.length; i++) {
+      const sib = list[i];
+      if (!sib || sib === btn || sib.nodeType !== 1) continue;
+      const aria = typeof sib.getAttribute === 'function' ? (sib.getAttribute('aria-label') || '') : '';
+      const txt = (sib.textContent || '').trim();
+      if (/^(?:Stop|停止|Stop recording|停止录音)$/i.test(aria) || txt === 'mic') {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function isPinConversationOnlyContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    const item = contextEl.closest('[data-testid="conversation-pin-menu-item"]');
+    if (!item) return false;
+    const menu = item.closest('[role="menu"]') || item.parentElement;
+    return Boolean(menu && typeof menu.querySelector === 'function' && menu.querySelector('[data-testid="conversation-pin-workspace-menu-item"]'));
+  }
+
   function getSettingsPageSubtitleContainer(contextEl) {
     let cur = contextEl;
     while (cur && cur.nodeType === 1) {
@@ -514,6 +739,29 @@ function createContextRules() {
     isAutomationStandaloneContext,
     isAutomationReadsContext,
     isAutomationDetailOrListContext,
+    isBrowserBackContext,
+    isWizardBackContext,
+    isTitleMenuBarContext,
+    isActionButtonContext,
+    isCarouselNavContext,
+    isMediaModalNavContext,
+    isCodeBlockRawContext,
+    isCredentialHeaderContext,
+    isPermissionActionReadContext,
+    isDoneStatusContext,
+    isSideQuestionOpenStatusContext,
+    isPrOpenStateContext,
+    isApiKeyActiveContext,
+    isAgentAvailabilityActiveContext,
+    isCloudRegionGlobalContext,
+    getContextualToLabel,
+    isSystemPermissionRequiredContext,
+    isWindowControlRestoreContext,
+    getWorkingContextLabel,
+    isDismissIgnoreContext,
+    isSideQuestionOriginShowContext,
+    isVoiceCancelRecordingContext,
+    isPinConversationOnlyContext,
     getSettingsPageSubtitleContainer,
     isAutoMtEligibleContext
   };

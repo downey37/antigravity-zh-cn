@@ -774,7 +774,7 @@ function runDomLifecycleVerification(i18nCode) {
   assert(otaMenuItem.getAttribute('title').includes('1.1.0'));
   redesignToggles[0]._listeners.click[0]({ stopPropagation() {} });
   assert.strictEqual(rZh.sb.window.__antigravityIsI18nEnabled(), true);
-  assert.strictEqual(otaMenuItem.textContent, '正在更新汉化补丁...');
+  assert.strictEqual(otaMenuItem.textContent, '正在更新汉化补丁…');
   rZh.sb.window.__antigravitySetUpdateBadgeState({ hasUpdate: false, kind: '', engineUpdate: null, packUpdate: null, installingVersion: '' });
   assert.strictEqual(otaMenuItem.textContent, '检查汉化更新');
 
@@ -1069,8 +1069,8 @@ function runMutationConvergenceVerification(i18nCode) {
     ['Require Review', 'Every command requires approval', '请求审核 (Request Review)'],
     ['Auto', 'Automatically decide if commands run', '自动 (Auto)'],
     ['auto', 'Automatically decide if commands run', '自动 (Auto)'],
-    ['Turbo', 'Run all commands without restrictions', '全自动 (Turbo)'],
-    ['turbo', 'Run all commands without restrictions', '全自动 (Turbo)']
+    ['Turbo', 'Run all commands without restrictions', '极速 (Turbo)'],
+    ['turbo', 'Run all commands without restrictions', '极速 (Turbo)']
   ];
   const presetTextNodes = [triggerText];
   const presetBtns = [triggerBtn];
@@ -1153,11 +1153,11 @@ function runMutationConvergenceVerification(i18nCode) {
   body.appendChild(footerPermBtn);
   body.appendChild(sshSearchInput);
   flushMutations();
-  assert.strictEqual(footerPermText.nodeValue, '全自动 (Turbo)');
-  assert.strictEqual(footerPermBtn.getAttribute('aria-label'), '智能体权限预设选择器，当前：全自动');
-  assert.strictEqual(sshSearchInput.getAttribute('placeholder'), '搜索主机...');
+  assert.strictEqual(footerPermText.nodeValue, '极速 (Turbo)');
+  assert.strictEqual(footerPermBtn.getAttribute('aria-label'), '智能体权限预设选择器，当前：极速');
+  assert.strictEqual(sshSearchInput.getAttribute('placeholder'), '搜索主机…');
   assertNoOscillationAfterSyntheticMutations([footerPermText, footerPermBtn, sshSearchInput]);
-  assert.strictEqual(footerPermText.nodeValue, '全自动 (Turbo)');
+  assert.strictEqual(footerPermText.nodeValue, '极速 (Turbo)');
 
   // 3. New badge context ("NEW", "New", "new", "Create New") + attr
   const modelPanel = new DomElement('DIV');
@@ -1237,14 +1237,88 @@ function runMutationConvergenceVerification(i18nCode) {
   modalContainer.appendChild(customEmptyWrap);
   flushMutations();
   assert.strictEqual(typeText.nodeValue, '输入 ');
-  assert.strictEqual(devLoadingText.nodeValue, '（仍在加载...）');
+  assert.strictEqual(devLoadingText.nodeValue, '（仍在加载…）');
   assert.strictEqual(noPrefixText.nodeValue, '暂无 ');
   assert.strictEqual(yetSuffixText.nodeValue, '');
   assertNoOscillationAfterSyntheticMutations([typeText, devLoadingText, noPrefixText, yetSuffixText]);
   sandbox.window.__antigravityTranslateAll();
   assert.strictEqual(typeText.nodeValue, '输入 ', 'Split Type node must stay 输入 , not loop to 类型 ');
-  assert.strictEqual(devLoadingText.nodeValue, '（仍在加载...）', 'Developer split loading text must stay intact');
+  assert.strictEqual(devLoadingText.nodeValue, '（仍在加载…）', 'Developer split loading text must stay intact');
   assert.strictEqual(noPrefixText.nodeValue, '暂无 ', 'Customizations split No prefix must stay 暂无 , not 否 ');
+
+  // 5b. Official GK & $START_*$ split-node rules under live MO (attachment badge, card deck, automation overview, delete confirm, account switch)
+  const attachBadge = new DomElement('SPAN');
+  attachBadge.setAttribute('data-testid', 'aux-pane-floating-composer-attachment-badge');
+  const attachInner = new DomElement('SPAN');
+  attachInner.appendChild(createLiveText('3'));
+  const attachLabelText = createLiveText(' Attached');
+  attachInner.appendChild(attachLabelText);
+  attachBadge.appendChild(attachInner);
+
+  const cardDeck = new DomElement('SPAN');
+  cardDeck.setAttribute('data-testid', 'card-deck-counter');
+  const cardHiddenSpan = new DomElement('SPAN');
+  cardHiddenSpan.appendChild(createLiveText('Card '));
+  const cardRatioText = createLiveText('2 of 5');
+  cardDeck.appendChild(cardHiddenSpan);
+  cardDeck.appendChild(cardRatioText);
+
+  const gkAutoP = new DomElement('P');
+  const gkRunsText = createLiveText('Runs ');
+  const gkSchedBtn = new DomElement('BUTTON');
+  gkSchedBtn.setAttribute('data-testid', 'automation-schedule-value');
+  gkSchedBtn.appendChild(createLiveText('Daily'));
+  const gkInText = createLiveText(' in ');
+  const gkProjBtn = new DomElement('BUTTON');
+  gkProjBtn.appendChild(createLiveText('my-repo'));
+  const gkWithText = createLiveText(' with ');
+  const gkModelBtn = new DomElement('BUTTON');
+  gkModelBtn.appendChild(createLiveText('Gemini 3.1 Pro'));
+  const gkLocalText = createLiveText(' on this computer, ');
+  const gkSameSpan = new DomElement('SPAN');
+  gkSameSpan.appendChild(createLiveText('in the same conversation'));
+  gkAutoP.appendChild(gkRunsText);
+  gkAutoP.appendChild(gkSchedBtn);
+  gkAutoP.appendChild(gkInText);
+  gkAutoP.appendChild(gkProjBtn);
+  gkAutoP.appendChild(gkWithText);
+  gkAutoP.appendChild(gkModelBtn);
+  gkAutoP.appendChild(gkLocalText);
+  gkAutoP.appendChild(gkSameSpan);
+
+  const switchAccP = new DomElement('P');
+  const switchLead = createLiveText('To switch accounts, sign out in the ');
+  const switchBtn = new DomElement('BUTTON');
+  switchBtn.appendChild(createLiveText('Accounts tab'));
+  const switchTail = createLiveText(' and sign in again.');
+  switchAccP.appendChild(switchLead);
+  switchAccP.appendChild(switchBtn);
+  switchAccP.appendChild(switchTail);
+
+  const delWithinP = new DomElement('P');
+  delWithinP.appendChild(createLiveText('This will permanently delete '));
+  const delStrong = new DomElement('STRONG');
+  delStrong.appendChild(createLiveText('3 active conversations'));
+  const delWithinTail = createLiveText(' within it.');
+  delWithinP.appendChild(delStrong);
+  delWithinP.appendChild(delWithinTail);
+
+  modalContainer.appendChild(attachBadge);
+  modalContainer.appendChild(cardDeck);
+  modalContainer.appendChild(gkAutoP);
+  modalContainer.appendChild(switchAccP);
+  modalContainer.appendChild(delWithinP);
+  flushMutations();
+  assert.strictEqual(attachLabelText.nodeValue, ' 个附件');
+  assert.strictEqual(cardRatioText.nodeValue, '第 2 / 5 张');
+  assert.strictEqual(gkRunsText.nodeValue, '运行计划：');
+  assert.strictEqual(gkInText.nodeValue, '，位于 ');
+  assert.strictEqual(gkWithText.nodeValue, '，使用 ');
+  assert.strictEqual(gkLocalText.nodeValue, '（本机运行），');
+  assert.strictEqual(switchLead.nodeValue, '如需切换账号，请在 ');
+  assert.strictEqual(switchTail.nodeValue, ' 中退出登录，然后重新登录。');
+  assert.strictEqual(delWithinTail.nodeValue, '。');
+  assertNoOscillationAfterSyntheticMutations([attachLabelText, cardRatioText, gkRunsText, gkInText, gkWithText, gkLocalText, switchLead, switchTail, delWithinTail]);
 
   // 6. Nested Settings modal portal dedup (3 nested portal selectors -> visited once per schedulePortalTranslate)
   const appText = createLiveText('Appearance');

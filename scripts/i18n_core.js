@@ -465,8 +465,8 @@ const MENU_I18N = {
     'Zoom': '缩放', 'Front': '前置全部窗口', 'Bring All to Front': '前置全部窗口',
     'Docs': '文档', 'Connect to WSL': '连接到 WSL', 'Reopen Locally': '在本地重新打开',
     'About Antigravity': '关于 Antigravity', 'Check for Updates': '检查更新',
-    'Check for Updates...': '检查更新...', 'Checking for Updates...': '正在检查更新...',
-    'Update Available': '有可用更新', 'Downloading Update...': '正在下载更新...',
+    'Check for Updates...': '检查更新…', 'Checking for Updates...': '正在检查更新…',
+    'Update Available': '有可用更新', 'Downloading Update...': '正在下载更新…',
     'Restart to Update': '重启以更新', 'Update Ready to Install': '更新已就绪',
     'Services': '服务', 'Hide Antigravity': '隐藏 Antigravity',
     'Hide Others': '隐藏其他', 'Show All': '显示全部', 'Quit Antigravity': '退出 Antigravity', 'Quit': '退出'
@@ -783,8 +783,8 @@ function _ensureTrayLangSubscription() {
     let next = injectI18nTHelper(code, './i18n_ota');
     const stepMapDef = `const _I18N_UPDATE_STEPS = {
     'Check for Updates': '检查更新',
-    'Checking for Updates...': '正在检查更新...',
-    'Downloading Update...': '正在下载更新...',
+    'Checking for Updates...': '正在检查更新…',
+    'Downloading Update...': '正在下载更新…',
     'Restart to Update': '重启以更新',
 };
 `;
@@ -1012,7 +1012,7 @@ function translateContextMenuLabel(rawLabel) {
       ],
       [
         /const\s+NOT_SECURE_SUMMARY\s*=\s*\[[\s\S]*?\];[\s\S]*?const\s+SECURITY_LEVEL_SUMMARIES\s*=\s*\{[\s\S]*?\};/,
-        `const SECURITY_LEVEL_SUMMARIES = {\n    get secure() {\n        return [\n            _i18nT('连接安全', 'Connection is secure'),\n            _i18nT('你的信息（例如密码或信用卡号）在发送到此网站时会保持私密。', 'Your information (for example, passwords or credit card numbers) is private when it is sent to this site.'),\n        ];\n    },\n    get insecure() {\n        return [\n            _i18nT('你与该网站的连接不安全', 'Your connection to this site is not secure'),\n            _i18nT('请勿在此网站上输入任何敏感信息（例如密码或信用卡信息），否则可能会被攻击者窃取。', 'You should not enter any sensitive information on this site (for example, passwords or credit cards), because it could be stolen by attackers.'),\n        ];\n    },\n    get dangerous() { return this.insecure; },\n    get neutral() {\n        return [_i18nT('此页面暂无连接安全信息', 'Connection security information is not available for this page')];\n    },\n};`
+        `const SECURITY_LEVEL_SUMMARIES = {\n    get secure() {\n        return [\n            _i18nT('连接安全', 'Connection is secure'),\n            _i18nT('你发送给此网站的信息（例如密码或信用卡号）不会外泄。', 'Your information (for example, passwords or credit card numbers) is private when it is sent to this site.'),\n        ];\n    },\n    get insecure() {\n        return [\n            _i18nT('你与该网站的连接不安全', 'Your connection to this site is not secure'),\n            _i18nT('请勿在此网站上输入任何敏感信息（例如密码或信用卡信息），否则可能会被攻击者窃取。', 'You should not enter any sensitive information on this site (for example, passwords or credit cards), because it could be stolen by attackers.'),\n        ];\n    },\n    get dangerous() { return this.insecure; },\n    get neutral() {\n        return [_i18nT('此页面暂无连接安全信息', 'Connection security information is not available for this page')];\n    },\n};`
       ],
       [/'Certificate is valid'/g, "_i18nT('证书有效', 'Certificate is valid')"],
       [/'Certificate details'/g, "_i18nT('证书详情', 'Certificate details')"],
@@ -1024,7 +1024,7 @@ function translateContextMenuLabel(rawLabel) {
       [/`Protocol: \$\{certificate\.protocol\}`/g, "_i18nT(`协议：${certificate.protocol}`, `Protocol: ${certificate.protocol}`)"],
       [/:\s*'unknown'/g, ": _i18nT('未知', 'unknown')"],
       [/'This page'/g, "_i18nT('此页面', 'This page')"],
-      [/'Connection info…'/g, "_i18nT('连接信息...', 'Connection info…')"],
+      [/'Connection info…'/g, "_i18nT('连接信息…', 'Connection info…')"],
       [/'Connection info'/g, "_i18nT('连接信息', 'Connection info')"],
       [/buttons:\s*\['OK'\]/g, "buttons: [_i18nT('确定', 'OK')]"]
     ]);
@@ -1037,8 +1037,8 @@ function translateContextMenuLabel(rawLabel) {
     if (code.includes('function _i18nT(')) return code;
     return applyPairs(injectI18nTHelper(code, '../i18n_ota'), [
       [/>Welcome to Antigravity</g, ">${_i18nT('欢迎使用 Antigravity', 'Welcome to Antigravity')}<"],
-      [/>Setting up…</g, ">${_i18nT('正在配置...', 'Setting up…')}<"],
-      [/>Setting up\.\.\.</g, ">${_i18nT('正在配置...', 'Setting up...')}<"],
+      [/>Setting up…</g, ">${_i18nT('正在配置…', 'Setting up…')}<"],
+      [/>Setting up\.\.\.</g, ">${_i18nT('正在配置…', 'Setting up...')}<"],
       [/>Welcome to the new Antigravity!</g, ">${_i18nT('欢迎体验全新 Antigravity！', 'Welcome to the new Antigravity!')}<"],
       [/<p>Antigravity has been redesigned to put agents first with new capabilities\. If you'd still like a code editor, you can download it as a separate app named <b>Antigravity IDE<\/b>\.<\/p>/g, "<p>${_i18nT('Antigravity 已全新重构，以智能体为核心并提供全新能力。如果你仍需要传统代码编辑器，可单独下载 <b>Antigravity IDE</b> 应用。', 'Antigravity has been redesigned to put agents first with new capabilities. If you\\'d still like a code editor, you can download it as a separate app named <b>Antigravity IDE</b>.')}</p>"],
       [/>Download the Antigravity IDE</g, ">${_i18nT('下载 Antigravity IDE', 'Download the Antigravity IDE')}<"],
@@ -1125,8 +1125,8 @@ function translateContextMenuLabel(rawLabel) {
       [/<p class="mechanism-header">Use your phone or tablet<\/p>/g, "<p class=\"mechanism-header\">${_i18nT('使用手机或平板电脑', 'Use your phone or tablet')}</p>"],
       [/Scan this QR code with the camera on the device that has your passkey for \$\{safeRpId\}/g, "${_i18nT(`使用存有 ${safeRpId} 通行密钥的设备摄像头扫描此二维码`, `Scan this QR code with the camera on the device that has your passkey for ${safeRpId}`)}"],
       [/>Cancel<\/button>/g, ">${_i18nT('取消', 'Cancel')}</button>"],
-      [/'Connecting to your device…'/g, "_i18nT('正在连接到你的设备...', 'Connecting to your device…')"],
-      [/'Verify on your device to continue…'/g, "_i18nT('请在你的设备上完成验证以继续...', 'Verify on your device to continue…')"]
+      [/'Connecting to your device…'/g, "_i18nT('正在连接到你的设备…', 'Connecting to your device…')"],
+      [/'Verify on your device to continue…'/g, "_i18nT('请在你的设备上完成验证以继续…', 'Verify on your device to continue…')"]
     ]);
   })) extraMainPatched++;
 
@@ -1137,11 +1137,11 @@ function translateContextMenuLabel(rawLabel) {
         /const\s+((?:BODY_)?BUTTON_LABELS)\s*=\s*\{[\s\S]*?\};/,
         `const $1 = {\n    get reconnect() { return _i18nT('重新连接', 'Reconnect'); },\n    get stop() { return _i18nT('停止服务端', 'Stop Server'); },\n    get close() { return _i18nT('关闭', 'Close'); },\n};`
       ],
-      [/'Restarting…'/g, "_i18nT('正在重启...', 'Restarting…')"],
-      [/'Reconnecting…'/g, "_i18nT('正在重新连接...', 'Reconnecting…')"],
+      [/'Restarting…'/g, "_i18nT('正在重启…', 'Restarting…')"],
+      [/'Reconnecting…'/g, "_i18nT('正在重新连接…', 'Reconnecting…')"],
       [/'Disconnected'/g, "_i18nT('连接已断开', 'Disconnected')"],
-      [/`Restarting the Antigravity server on \$\{host\}…`/g, "_i18nT(`正在重启 ${host} 上的 Antigravity 服务端...`, `Restarting the Antigravity server on ${host}…`)"],
-      [/`Reconnecting to \$\{host\}…`/g, "_i18nT(`正在重新连接到 ${host}...`, `Reconnecting to ${host}…`)"],
+      [/`Restarting the Antigravity server on \$\{host\}…`/g, "_i18nT(`正在重启 ${host} 上的 Antigravity 服务端…`, `Restarting the Antigravity server on ${host}…`)"],
+      [/`Reconnecting to \$\{host\}…`/g, "_i18nT(`正在重新连接到 ${host}…`, `Reconnecting to ${host}…`)"],
       [/`Disconnected from \$\{host\}`/g, "_i18nT(`已断开与 ${host} 的连接`, `Disconnected from ${host}`)"],
       [/'This window opens it again once it has started\.'/g, "_i18nT('启动完成后此窗口将自动重新打开。', 'This window opens it again once it has started.')"],
       [/`Its server on \$\{host\} stopped, and its agents with it\.`/g, "_i18nT(`${host} 上的服务端已停止，对应的智能体也随之停止。`, `Its server on ${host} stopped, and its agents with it.`)"],
@@ -1233,7 +1233,7 @@ function translateContextMenuLabel(rawLabel) {
       [/title:\s*'Choose an SSH config file'/g, "title: _i18nT('选择 SSH 配置文件', 'Choose an SSH config file')"],
       [/title:\s*'Choose another SSH config file'/g, "title: _i18nT('选择其他 SSH 配置文件', 'Choose another SSH config file')"],
       [/title:\s*'SSH connection failed'/g, "title: _i18nT('SSH 连接失败', 'SSH connection failed')"],
-      [/buttons:\s*\['Choose Another File…',\s*'Cancel'\]/g, "buttons: [_i18nT('选择其他文件...', 'Choose Another File…'), _i18nT('取消', 'Cancel')]"],
+      [/buttons:\s*\['Choose Another File…',\s*'Cancel'\]/g, "buttons: [_i18nT('选择其他文件…', 'Choose Another File…'), _i18nT('取消', 'Cancel')]"],
       [/buttons:\s*\['Stop Server',\s*'Cancel'\]/g, "buttons: [_i18nT('停止服务端', 'Stop Server'), _i18nT('取消', 'Cancel')]"],
       [/title:\s*'Stop SSH server'/g, "title: _i18nT('停止 SSH 服务端', 'Stop SSH server')"],
       [/`Stop the Antigravity server on \$\{entry\.label\}\?`/g, "_i18nT(`确定要停止 ${entry.label} 上的 Antigravity 服务端吗？`, `Stop the Antigravity server on ${entry.label}?`)"],

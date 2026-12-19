@@ -1012,7 +1012,7 @@ async function runAutoMtVerification({ i18nCode, projectRoot }) {
     rootDiv.appendChild(nuxCard);
 
     assert.strictEqual(nuxTitleText.nodeValue, 'Gemini 4 Carbon 现已开放！');
-    assert.strictEqual(nuxBtnText.nodeValue, '忽略');
+    assert.strictEqual(nuxBtnText.nodeValue, '关闭');
     assert.strictEqual(ipcRequests.length, 1, 'Only unmatched NUX body should invoke translateDynamicText');
     assert.strictEqual(ipcRequests[0], sampleBody);
 
@@ -1028,14 +1028,14 @@ async function runAutoMtVerification({ i18nCode, projectRoot }) {
     sandbox.window.__antigravitySetI18nEnabled(true);
     assert.strictEqual(nuxTitleText.nodeValue, 'Gemini 4 Carbon 现已开放！');
     assert.strictEqual(nuxBodyText.nodeValue, 'Carbon 和 Argon 现已包含在整个 Gemini 权益中，因此你可以使用它们更长时间。');
-    assert.strictEqual(nuxBtnText.nodeValue, '忽略');
+    assert.strictEqual(nuxBtnText.nodeValue, '关闭');
     assert.strictEqual(ipcRequests.length, 1, 'Re-enabling Chinese must reuse renderer memory cache without extra IPC');
 
     // 3d. Auto-MT toggle off restores only auto-MT nodes while preserving local title/button translations
     sandbox.window.__antigravitySetAutoMtEnabled(false);
     assert.strictEqual(nuxBodyText.nodeValue, sampleBody);
     assert.strictEqual(nuxTitleText.nodeValue, 'Gemini 4 Carbon 现已开放！');
-    assert.strictEqual(nuxBtnText.nodeValue, '忽略');
+    assert.strictEqual(nuxBtnText.nodeValue, '关闭');
 
     sandbox.window.__antigravitySetAutoMtEnabled(true);
     assert.strictEqual(nuxBodyText.nodeValue, 'Carbon 和 Argon 现已包含在整个 Gemini 权益中，因此你可以使用它们更长时间。');

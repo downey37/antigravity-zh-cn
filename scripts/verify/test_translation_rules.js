@@ -130,7 +130,7 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
     ['Runs on this computer', '在本机上运行'],
     ['Creates a local automation that runs on this computer', '创建在本机上运行的本地自动化任务'],
     ['Guide me through creating an automated task', '引导我创建一个自动化任务'],
-    ['Create a plugin that ...', '创建一个插件，功能是...'],
+    ['Create a plugin that ...', '创建一个插件，功能是…'],
     ['migrate my existing workflows to skills', '将我现有的工作流迁移为技能'],
     ['Allow running this command?', '是否允许运行此命令？'],
     ['Remove not supported on this list', 'Remove not supported on this list'],
@@ -371,19 +371,19 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
     text: 'Request Review Every command requires approval.'
   });
   assert.strictEqual(api.translateString('Request Review', presetOpt), '请求审核 (Request Review)');
-  assert.strictEqual(api.translateString('Turbo', presetOpt), '全自动 (Turbo)');
+  assert.strictEqual(api.translateString('Turbo', presetOpt), '极速 (Turbo)');
   assert.strictEqual(api.translateString('Default', presetOpt), '默认');
   assert.strictEqual(api.translateString('Auto', presetOpt), '自动 (Auto)');
 
   const permTriggerEl = makeEl({ testid: 'permissions-selector-trigger' });
   const permGlobalEl = makeEl({ testid: 'permissions-use-global-settings' });
   for (const el of [permTriggerEl, permGlobalEl]) {
-    assert.strictEqual(api.translateString('Turbo', el), '全自动 (Turbo)');
+    assert.strictEqual(api.translateString('Turbo', el), '极速 (Turbo)');
     assert.strictEqual(api.translateString('Request Review', el), '请求审核 (Request Review)');
     assert.strictEqual(api.translateString('Auto', el), '自动 (Auto)');
     assert.strictEqual(api.translateString('Default', el), '默认');
   }
-  assert.strictEqual(api.translateString('Turbo'), '全自动');
+  assert.strictEqual(api.translateString('Turbo'), '极速');
   assert.strictEqual(api.translateString('Request Review'), '请求审核');
 
   assert.strictEqual(
@@ -396,7 +396,7 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   );
   assert.strictEqual(
     api.translateString('Agent permissions preset: Turbo, Permissions cannot be changed while the agent is running'),
-    '智能体权限预设：全自动，智能体运行期间无法更改权限'
+    '智能体权限预设：极速，智能体运行期间无法更改权限'
   );
   assert.strictEqual(
     api.translateString('Cannot continue as a new conversation while side question is running'),
@@ -407,21 +407,21 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
     '模型：Gemini 3.1 Pro 高，智能体运行期间无法切换模型'
   );
   assert.strictEqual(api.translateString('Runs on this machine'), '在此电脑上运行');
-  assert.strictEqual(api.translateString('Search Hosts\u2026'), '搜索主机...');
-  assert.strictEqual(api.translateString('Search Hosts...'), '搜索主机...');
-  assert.strictEqual(api.translateString('Loading Hosts\u2026'), '正在加载主机...');
+  assert.strictEqual(api.translateString('Search Hosts\u2026'), '搜索主机…');
+  assert.strictEqual(api.translateString('Search Hosts...'), '搜索主机…');
+  assert.strictEqual(api.translateString('Loading Hosts\u2026'), '正在加载主机…');
   assert.strictEqual(api.translateString('No hosts in ~/.ssh/config yet'), '~/.ssh/config 中暂无主机配置');
   assert.strictEqual(api.translateString('No matching hosts'), '未找到匹配的主机');
   assert.strictEqual(api.translateString('1 hidden host'), '1 个已隐藏的主机');
   assert.strictEqual(api.translateString('3 hidden hosts'), '3 个已隐藏的主机');
-  assert.strictEqual(api.translateString('Cloning locally\u2026'), '正在克隆到本地...');
+  assert.strictEqual(api.translateString('Cloning locally\u2026'), '正在克隆到本地…');
   assert.strictEqual(
     api.translateString('Where the agent runs, current: This Computer'),
     '智能体运行位置，当前：此电脑'
   );
   assert.strictEqual(
     api.translateString('Where the agent runs, current: This Computer (Cloning locally\u2026)'),
-    '智能体运行位置，当前：此电脑（正在克隆到本地...）'
+    '智能体运行位置，当前：此电脑（正在克隆到本地…）'
   );
 
   // 3g. v2.35.1 tooltips, Inbox Mode, Plugin Permissions, Dictation Languages, Remote Clone, Open With & Agents
@@ -641,7 +641,7 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
     ['The team', '团队成员'],
     ['Coordinator', '协调器'],
     ['Export GIF', '导出 GIF'],
-    ['Exporting\u2026', '正在导出...'],
+    ['Exporting\u2026', '正在导出…'],
     ['Close preview', '关闭预览'],
     ['Use theme to be imported with settings', '使用随设置导入的主题'],
     ['Waiting on @worker-1', '等待 @worker-1 响应'],
@@ -1015,8 +1015,8 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
     assert.strictEqual(api.translateString(en), zh);
   }
   assert.strictEqual(api.translateString('Attach a screenshot (optional)'), '上传屏幕截图（可选）');
-  assert.strictEqual(api.translateString('(Optional) Tell us more...'), '（可选）详细说明你的反馈...');
-  assert.strictEqual(api.translateString('(Optional) Tell us more or type your reason...'), '（可选）详细说明你的原因或建议...');
+  assert.strictEqual(api.translateString('(Optional) Tell us more...'), '（可选）详细说明你的反馈…');
+  assert.strictEqual(api.translateString('(Optional) Tell us more or type your reason...'), '（可选）详细说明你的原因或建议…');
   for (const [k, v] of Object.entries(api.EXACT_DICT)) {
     assert(!v.includes('选填'), `EXACT_DICT must not use 选填: ${k} => ${v}`);
   }
@@ -1305,7 +1305,7 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   // 5. DOM translateNode + ATTR_DICT + context ignore guards
   const inputEl = makeEl({ tag: 'INPUT', attrs: { placeholder: 'Search conversations...', 'aria-label': 'Antigravity' } });
   api.translateNode(inputEl);
-  assert.strictEqual(inputEl.getAttribute('placeholder'), '搜索会话...');
+  assert.strictEqual(inputEl.getAttribute('placeholder'), '搜索会话…');
   assert.strictEqual(inputEl.getAttribute('aria-label'), 'Antigravity');
 
   const preCodeText = makeTextNode('New Project');
@@ -1400,7 +1400,7 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
     attrs: { placeholder: '(Optional) Tell us more...' }
   });
   api.translateNode(optionalTextarea);
-  assert.strictEqual(optionalTextarea.getAttribute('placeholder'), '（可选）详细说明你的反馈...');
+  assert.strictEqual(optionalTextarea.getAttribute('placeholder'), '（可选）详细说明你的反馈…');
 
   // 6. Swarm context isolation: plugin:// protocol alone must NOT trigger To/From rewrite
   const pluginApi = loadEngineInSandbox(i18nCode, 'plugin:', 'Other Extension');
@@ -1435,7 +1435,7 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
 
   for (const ctxEl of [toolGroupEl, ephemeralStatusEl, agentLoadingEl]) {
     assert.strictEqual(api.translateString('Working', ctxEl), '正在处理');
-    assert.strictEqual(api.translateString('Working...', ctxEl), '正在处理...');
+    assert.strictEqual(api.translateString('Working...', ctxEl), '正在处理…');
     assert.strictEqual(api.translateString('Compacting · 35s', ctxEl), '正在压缩上下文 · 35 秒');
     assert.strictEqual(api.translateString('Compacting · 1m 2s', ctxEl), '正在压缩上下文 · 1 分 2 秒');
     assert.strictEqual(api.translateString('Editing app.js', ctxEl), '正在编辑 app.js');
@@ -1458,7 +1458,7 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   for (const [en, zh] of [
     ['Thinking for 5s', '正在思考（5 秒）'],
     ['Thinking for 1m 2s', '正在思考（1 分 2 秒）'],
-    ['Thinking (15s)...', '正在思考（15 秒）...'],
+    ['Thinking (15s)...', '正在思考（15 秒）…'],
     ['Thought for 12s', '已思考 12 秒'],
     ['Worked for 12s', '已运行 12 秒'],
     ['Worked for 5m · 3 updates', '已运行 5 分钟 · 3 条更新'],
@@ -1506,8 +1506,8 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
     ['Model unavailable, retrying (attempt 2/3)', '模型暂不可用，正在重试（第 2/3 次尝试）'],
     ['Using browser · Clicking', '正在使用浏览器 · 正在点击'],
     ['Using browser · Reading page (12s)', '正在使用浏览器 · 正在读取页面（12 秒）'],
-    ['Using browser · Thinking (15s)...', '正在使用浏览器 · 正在思考（15 秒）...'],
-    ['Using browser · Thinking...', '正在使用浏览器 · 思考中...'],
+    ['Using browser · Thinking (15s)...', '正在使用浏览器 · 正在思考（15 秒）…'],
+    ['Using browser · Thinking...', '正在使用浏览器 · 思考中…'],
     ['Using browser · Opening github.com', '正在使用浏览器 · 正在打开 github.com'],
     ['Using browser · Pressing Enter', '正在使用浏览器 · 正在按下 Enter'],
     ['Opening page', '正在打开页面'],
@@ -1531,9 +1531,9 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
     ['Waiting for approval to edit file: app.js', '正在等待批准编辑文件：app.js'],
     ['Waiting for approval to read file: app.js', '正在等待批准读取文件：app.js'],
     ['Waiting for tool permission approval — click Open in full conversation (↗) to approve', '正在等待工具权限批准 — 点击「在完整会话中打开 (↗)」以批准'],
-    ['Sending input to command', '正在向命令发送 input'],
-    ['Sent input to command', '已向命令发送 input'],
-    ['Rejected sending input to command', '已拒绝向命令发送 input']
+    ['Sending input to command', '正在向命令发送输入'],
+    ['Sent input to command', '已向命令发送输入'],
+    ['Rejected sending input to command', '已拒绝向命令发送输入']
   ]) {
     assert.strictEqual(api.translateString(en), zh, `Runtime status mismatch for "${en}"`);
   }
@@ -1646,8 +1646,8 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   assert.strictEqual(api.translateString('Saved Gemini API key'), '已保存的 Gemini API 密钥');
   assert.strictEqual(api.translateString('Saved Gemini API key ending in ab12'), '已保存的 Gemini API 密钥（尾号 ab12）');
   assert.strictEqual(api.translateString('Relaunch'), '重新启动');
-  assert.strictEqual(api.translateString('Relaunching...'), '正在重启...');
-  assert.strictEqual(api.translateString('Resetting...'), '正在重置...');
+  assert.strictEqual(api.translateString('Relaunching...'), '正在重启…');
+  assert.strictEqual(api.translateString('Resetting...'), '正在重置…');
   assert.strictEqual(api.translateString('Using your Gemini API key'), '正在使用你的 Gemini API 密钥');
   assert.strictEqual(api.translateString('Manage API Key'), '管理 API 密钥');
   assert.strictEqual(api.translateString('Changes take effect after relaunching Antigravity.'), '更改将在重启 Antigravity 后生效。');
@@ -1684,9 +1684,9 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   assert.strictEqual(api.translateString('Hide name and email'), '隐藏姓名和邮箱');
   assert.strictEqual(api.translateString('Trust folders in this project?'), '信任此项目中的文件夹？');
   assert.strictEqual(api.translateString('Dictation'), '语音听写');
-  assert.strictEqual(api.translateString('Transcribing audio...'), '正在转写音频...');
+  assert.strictEqual(api.translateString('Transcribing audio...'), '正在转写音频…');
   assert.strictEqual(api.translateString('Good voice call'), '语音通话体验良好');
-  assert.strictEqual(api.translateString('Retrying transcription (attempt 2)...'), '正在重试转写（第 2 次尝试）...');
+  assert.strictEqual(api.translateString('Retrying transcription (attempt 2)...'), '正在重试转写（第 2 次尝试）…');
   assert.strictEqual(api.translateString('Computer Use'), '电脑操控');
   assert.strictEqual(api.translateString('Revoke all Always'), '撤销全部“始终允许”');
   assert.strictEqual(api.translateString('Take control'), '接管控制');
@@ -1741,7 +1741,7 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   assert.strictEqual(api.translateString('Could not export GIF.'), '无法导出 GIF。');
   assert.strictEqual(api.translateString('Refresh plan and quota'), '刷新方案与配额');
   assert.strictEqual(api.translateString('Refresh models'), '刷新模型列表');
-  assert.strictEqual(api.translateString('Search plugins...'), '搜索插件...');
+  assert.strictEqual(api.translateString('Search plugins...'), '搜索插件…');
   assert.strictEqual(api.translateString('Robotics & Hardware Engineering'), '机器人与硬件工程');
   assert.strictEqual(
     api.translateString('Robot simulation, planning and control, human-robot interaction, and hardware engineering.'),
@@ -1764,7 +1764,7 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   assert.strictEqual(refreshBtn.getAttribute('aria-label'), '刷新方案与配额');
   const pluginSearchInput = makeEl({ tag: 'INPUT', attrs: { placeholder: 'Search plugins...' } });
   api.translateElementAttrs(pluginSearchInput);
-  assert.strictEqual(pluginSearchInput.getAttribute('placeholder'), '搜索插件...');
+  assert.strictEqual(pluginSearchInput.getAttribute('placeholder'), '搜索插件…');
   assert.strictEqual(api.translateString('See 6 more'), '展开另外 6 项');
   assert.strictEqual(api.translateString('See 14 more'), '展开另外 14 项');
   assert.strictEqual(api.translateString('Show 5 more...'), '展开另外 5 项');
@@ -1858,6 +1858,198 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
     api.translateString('3D mechanical & electrical CAD, PCB layout, FEA, CFD, thermal, and circuit simulation with an interactive 3D STEP/STL/GLB viewer. Build parametric parts and assemblies, run real physics solvers, and automate DFM checks.'),
     '3D 机械与电气 CAD、PCB 布局、FEA、CFD、热分析及电路仿真，内置交互式 3D STEP/STL/GLB 查看器。支持构建参数化零件与装配体、运行真实物理解算器并自动化 DFM 检查。'
   );
+
+  // v2.42.0 settings subtitles, voice native audio dictation, permissions, remote control pairing & custom MCP server
+  assert.strictEqual(
+    api.translateString('Configure your interface layout, chat input, application behavior, and workspace defaults.'),
+    '配置界面布局、聊天输入、应用行为与工作区默认设置。'
+  );
+  assert.strictEqual(
+    api.translateString('Configure voice mode and speech dictation preferences.'),
+    '配置语音模式与语音听写偏好设置。'
+  );
+  assert.strictEqual(
+    api.translateString('Control what the agent can access and run without asking for approval.'),
+    '控制智能体无需询问批准即可访问和执行的操作。'
+  );
+  assert.strictEqual(
+    api.translateString('One list for all websites the agent can visit or read. Accessible from both Permissions and Browser.'),
+    '统一管理智能体可访问或读取的所有网站，可在“权限管理”与“浏览器”两处访问。'
+  );
+  assert.strictEqual(
+    api.translateString('Allow, ask, or block websites the agent can visit in the browser or read directly (same list as Permissions). Browser subagent requires'),
+    '允许、询问或阻止智能体在浏览器中访问或直接读取的网站（与“权限管理”共享同一列表）。浏览器子智能体需要'
+  );
+  assert.strictEqual(api.translateString('Settings → Permissions'), '设置 → 权限管理');
+  assert.strictEqual(api.translateString('Native audio dictation'), '原生音频听写');
+  assert.strictEqual(api.translateString('Fork in New Sandbox'), '在新沙盒中创建分支');
+  assert.strictEqual(api.translateString('Add custom MCP server'), '添加自定义 MCP 服务器');
+  assert.strictEqual(api.translateString('Pair a new device'), '配对新设备');
+  assert.strictEqual(api.translateString('10-digit pairing code'), '10 位配对码');
+  const voiceSubtitleEl = makeEl({
+    tag: 'DIV',
+    attrs: { 'aria-label': 'Configure voice mode and speech dictation preferences.' }
+  });
+  api.translateElementAttrs(voiceSubtitleEl);
+  assert.strictEqual(voiceSubtitleEl.getAttribute('aria-label'), '配置语音模式与语音听写偏好设置。');
+  const mcpHeaderInput = makeEl({ tag: 'INPUT', attrs: { placeholder: 'e.g. Api-Token' } });
+  api.translateElementAttrs(mcpHeaderInput);
+  assert.strictEqual(mcpHeaderInput.getAttribute('placeholder'), '例如：Api-Token');
+
+  // Official i18n essence absorption: multi-sense context disambiguation, polish, split nodes & ICU/dynamic templates
+  // A. Static rescue & polish verification
+  assert.strictEqual(api.translateString('Remove bundle'), '移除插件包');
+  assert.strictEqual(api.translateString('Set up in chat'), '在对话中设置');
+  assert.strictEqual(api.translateString('Pressing Space'), '正在按下空格键');
+  assert.strictEqual(api.translateString('Sent input to command'), '已向命令发送输入');
+  assert.strictEqual(api.translateString('Sent termination request to command'), '已向命令发送终止请求');
+  assert.strictEqual(api.translateString('Rewind'), '回退');
+  assert.strictEqual(api.translateString('Checkpoint'), '检查点');
+  assert.strictEqual(api.translateString('Aborted'), '已中止');
+  assert.strictEqual(api.translateString('Thinking:'), '思考：');
+  assert.strictEqual(api.translateString('Location: Global'), '位置：全球');
+  assert.strictEqual(api.translateString('Submit comments'), '提交批注');
+  assert.strictEqual(api.translateString('Backoff'), '等待重试');
+  assert.strictEqual(api.translateString('Deadline exceeded'), '已超时');
+  assert.strictEqual(api.translateString('Added (Staged)'), '已添加（已暂存）');
+  assert.strictEqual(api.translateString('Scopes:'), '权限范围：');
+  assert.strictEqual(api.translateString('Post Tool Use'), '工具使用后');
+  assert.strictEqual(api.translateString('Ask anything, @ to mention, / for actions'), '随时提问，@ 可提及，/ 可执行操作');
+  assert.strictEqual(api.translateString('Pick this back up...'), '接着上次继续…');
+  assert.strictEqual(api.translateString('Voice speed'), '语速');
+  assert.strictEqual(api.translateString('Voice speed, 1.5x'), '语速：1.5x');
+  assert.strictEqual(api.translateString('14 days'), '14 天');
+  assert.strictEqual(api.translateString('Needs attention'), '需要处理');
+  assert.strictEqual(api.translateString('Snooze'), '延后');
+  assert.strictEqual(api.translateString('Raw'), '原始文本');
+  assert.strictEqual(api.translateString('Dismiss'), '关闭');
+  assert.strictEqual(
+    api.translateString('Show me error logs for the "checkout" service from the last hour'),
+    '显示“checkout”服务过去一小时的错误日志'
+  );
+  assert.strictEqual(api.translateString('No MCP servers found for "'), '未找到匹配的 MCP 服务："');
+
+  // B. Context disambiguation positive & negative assertions
+  assert.strictEqual(api.translateString('Back', makeEl({ tag: 'BUTTON', testid: 'builtin-browser-back' })), '后退');
+  assert.strictEqual(api.translateString('Back', makeEl({ tag: 'BUTTON', testid: 'new-sidecar-back' })), '上一步');
+  assert.strictEqual(api.translateString('Back', makeEl({ tag: 'BUTTON', testid: 'onboarding-back' })), '返回');
+
+  assert.strictEqual(api.translateString('View', makeEl({ tag: 'BUTTON' })), '查看');
+  assert.strictEqual(
+    api.translateString('View', makeEl({ testid: 'title-menu-bar-item', parent: makeEl({ testid: 'title-menu-bar' }) })),
+    '视图'
+  );
+  assert.strictEqual(api.translateString('View'), '视图');
+
+  const carouselWrap = makeEl({ tag: 'DIV', cls: 'font-sans carousel' });
+  assert.strictEqual(api.translateString('Next', makeEl({ tag: 'BUTTON', parent: carouselWrap })), '下一张');
+  assert.strictEqual(api.translateString('Previous', makeEl({ tag: 'BUTTON', parent: carouselWrap })), '上一张');
+  assert.strictEqual(api.translateString('Next', makeEl({ tag: 'BUTTON', testid: 'media-modal-next' })), '下一个');
+  assert.strictEqual(api.translateString('Previous', makeEl({ tag: 'BUTTON', testid: 'media-modal-previous' })), '上一个');
+
+  assert.strictEqual(api.translateString('Raw', makeEl({ tag: 'BUTTON', testid: 'code-block-raw-button' })), '源码');
+  assert.strictEqual(api.translateString('Header', makeEl({ tag: 'SPAN', testid: 'credential-auth-pill' })), '标头');
+  const panelHeaderEl = makeEl({ tag: 'DIV', cls: 'browser-hole-opaque', attrs: { 'aria-label': 'Header' } });
+  api.translateElementAttrs(panelHeaderEl);
+  assert.strictEqual(panelHeaderEl.getAttribute('aria-label'), '标题栏');
+  assert.strictEqual(api.translateString('Header'), 'Header');
+
+  const permCheckLabel = makeEl({ tag: 'LABEL' });
+  const permCheckInput = makeEl({ tag: 'INPUT', attrs: { type: 'checkbox' } });
+  const permCheckSpan = makeEl({ tag: 'SPAN' });
+  permCheckLabel.children = [permCheckInput, permCheckSpan];
+  permCheckSpan.parentElement = permCheckLabel;
+  assert.strictEqual(api.translateString('Read', permCheckSpan), '读取');
+  assert.strictEqual(api.translateString('Read'), '已读取');
+
+  const stepPlanItem = makeEl({ tag: 'LI', testid: 'step-plan-item', attrs: { 'data-status': 'done' } });
+  const feedCardEl = makeEl({ tag: 'ARTICLE', testid: 'feed-card' });
+  assert.strictEqual(api.translateString('Done', makeEl({ tag: 'SPAN', parent: stepPlanItem })), '已完成');
+  assert.strictEqual(api.translateString('Done', makeEl({ tag: 'SPAN', parent: feedCardEl })), '已完成');
+  assert.strictEqual(api.translateString('Done', makeEl({ tag: 'BUTTON', parent: feedCardEl })), '完成');
+
+  assert.strictEqual(api.translateString('Open', makeEl({ tag: 'SPAN', testid: 'side-question-row-detail' })), '已打开');
+  const prIcon = makeEl({ tag: 'SVG', attrs: { 'data-review-state': 'open' } });
+  const prSrSpan = makeEl({ tag: 'SPAN', cls: 'sr-only' });
+  prSrSpan.previousSibling = prIcon;
+  assert.strictEqual(api.translateString('Open', prSrSpan), '已开启');
+  assert.strictEqual(api.translateString('Open', makeEl({ tag: 'BUTTON' })), '打开');
+
+  assert.strictEqual(api.translateString('Active', makeEl({ tag: 'SPAN', parent: makeEl({ testid: 'api-keys-status-badge' }) })), '使用中');
+  const agentStatusDot = makeEl({ tag: 'SPAN', testid: 'agent-status-dot', attrs: { title: 'Active', 'aria-label': 'Active' } });
+  api.translateElementAttrs(agentStatusDot);
+  assert.strictEqual(agentStatusDot.getAttribute('title'), '可用');
+  assert.strictEqual(api.translateString('Active'), '运行中');
+
+  const regionRadioLabel = makeEl({ tag: 'LABEL' });
+  const regionRadioInput = makeEl({ tag: 'INPUT', attrs: { type: 'radio', value: 'global' } });
+  const regionRadioSpan = makeEl({ tag: 'SPAN' });
+  regionRadioLabel.children = [regionRadioSpan, regionRadioInput];
+  regionRadioSpan.parentElement = regionRadioLabel;
+  assert.strictEqual(api.translateString('Global', regionRadioSpan), '全球');
+  assert.strictEqual(api.translateString('Global', makeEl({ testid: 'skills-rules-filter' })), '全局');
+
+  assert.strictEqual(api.translateString('To', makeEl({ tag: 'DT', parent: makeEl({ testid: 'computer-confirmation-card' }) })), '收件人');
+  assert.strictEqual(api.translateString('To', makeEl({ tag: 'DT', parent: makeEl({ testid: 'permission-upload-details' }) })), '目标');
+  assert.strictEqual(api.translateString('To'), 'To');
+
+  assert.strictEqual(api.translateString('Required', makeEl({ tag: 'SPAN', testid: 'computer-permissions-badge-accessibility' })), '必需');
+  assert.strictEqual(api.translateString('Required', makeEl({ tag: 'SPAN', testid: 'schedule-editor-instructions-required' })), '必填');
+
+  const maxCtrlBtn = makeEl({ tag: 'BUTTON', testid: 'window-control-maximize', attrs: { title: 'Restore' } });
+  api.translateElementAttrs(maxCtrlBtn);
+  assert.strictEqual(maxCtrlBtn.getAttribute('title'), '还原');
+  assert.strictEqual(api.translateString('Restore', makeEl({ tag: 'BUTTON', testid: 'archived-chat-restore-button' })), '恢复');
+
+  assert.strictEqual(api.translateString('Working', makeEl({ tag: 'SPAN', parent: makeEl({ testid: 'subagent-group-title' }) })), '运行中');
+  assert.strictEqual(
+    api.translateString('Working', makeEl({ tag: 'SPAN', parent: makeEl({ testid: 'section-header', attrs: { 'data-section-id': 'inbox-working' } }) })),
+    '进行中'
+  );
+  assert.strictEqual(api.translateString('Dismiss', makeEl({ tag: 'BUTTON', parent: makeEl({ testid: 'computer-confirmation-card' }) })), '忽略');
+  assert.strictEqual(api.translateString('Show', makeEl({ tag: 'BUTTON', testid: 'side-question-origin' })), '查看');
+
+  // C. Dynamic & ICU templates + bug fixes verification
+  const dynamicEssenceCases = [
+    ['Working · 12s', '正在处理 · 12 秒'],
+    ['Stop 5 items?', '停止 5 项？'],
+    ['Fold lines 10-25', '折叠第 10-25 行'],
+    ['Line 12 → 18', '第 12 → 18 行'],
+    ['Yes, allow downloads from example.com in this conversation', '是，在此会话中允许来自 example.com 的下载'],
+    ['Toggle Word Wrap (Alt+Z)', '切换自动换行 (Alt+Z)'],
+    ['Allow the GitHub plugin to create PRs?', '是否允许“GitHub”插件执行“create PRs”？'],
+    ['Allow this plugin to read files?', '是否允许此插件执行“read files”？'],
+    ['Add bundle installs 5 plugins.', '点击“添加插件包”将安装 5 个插件。'],
+    ['Add bundle installs 3 plugins; the ones you already have stay as they are.', '点击“添加插件包”将安装 3 个插件；已安装的插件将保持不变。'],
+    ['Weekly Limit · Expires 12月31日 (3天 left)', 'Weekly Limit · 有效期至 12月31日（剩余 3 天）'],
+    ['Out of quota · resets in 2h 15m', '配额已用尽 · 将在 2 小时 15 分钟后重置'],
+    ['Out of quota · resets in <1m', '配额已用尽 · 将在 1 分钟内重置'],
+    ['Your 5-hour usage limit has been reached. It will refresh on 9:00 AM.', '你已达到 5 小时用量上限，将于 9:00 AM 重置。'],
+    ['Your quota for this model resets on Dec 31, 9:00 AM.', '你在此模型的配额将于 Dec 31, 9:00 AM 重置。'],
+    ['Tot: 12k/4k $0.12', '总计：12k/4k $0.12'],
+    ['Turn: 3k/1k $0.03', '本轮：3k/1k $0.03'],
+    ['Message pending. 3 messages pending. Sends after the current step.', '消息待发送（共 3 条），将在当前步骤完成后发送。'],
+    ['2 pending messages not sent. Use Send all or cancel.', '有 2 条待发送消息尚未发送。请使用“全部发送”或取消。'],
+    ['Load older messages, showing 20 of 100', '加载更早的消息，已显示 20 / 100 条'],
+    ['Moved queued message to position 2 of 5', '已将排队消息移至第 2 / 5 位'],
+    ['Checkpoint (Steps 1–5) (Intent Only)', '检查点（步骤 1–5）（仅意图）'],
+    ['Updated GitHub to 1.2.3', '已将“GitHub”更新至 1.2.3'],
+    ['Updated 3 plugins; 1 paused to review changes', '已更新 3 个插件；1 个已暂停以供审查更改'],
+    ['No plugins found for "github".', '未找到与“github”匹配的插件。'],
+    ['No sites match "example.com".', '未找到与“example.com”匹配的网站。'],
+    ['Connect an account for GitHub so the agent can run automations while you\'re offline.', '为 GitHub 连接账号，以便智能体在你离线时运行自动化任务。'],
+    ['Opened from /etc/hosts — edits here update the single shared list.', '打开来源：/etc/hosts — 此处的修改会同步更新共享列表。'],
+    ['Trust folders in my-project?', '要信任“my-project”中的文件夹吗？'],
+    ['PDF file size exceeds 15MB limit', 'PDF 文件大小超过 15 MB 上限'],
+    ['Zipping dist…', '正在压缩 dist…'],
+    ['Copy gh auth login command', '复制 gh auth login 命令'],
+    ['Welcome to Antigravity', '欢迎使用 Antigravity'],
+    ['Nothing is running on port 3000', '端口 3000 上未运行任何服务'],
+    ['Automatically create a new Git workspace when the conversation starts, Worktree from repo-a, and reuse repo-b', '启动会话时自动创建新的 Git 工作区，从 repo-a 创建工作树，并复用 repo-b']
+  ];
+  for (const [en, zh] of dynamicEssenceCases) {
+    assert.strictEqual(api.translateString(en), zh, `Official dynamic essence mismatch for: ${en}`);
+  }
 
   const zhStart = performance.now();
   for (let i = 0; i < 1000; i++) {

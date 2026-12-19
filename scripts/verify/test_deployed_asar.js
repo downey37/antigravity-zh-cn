@@ -104,7 +104,7 @@ function verifyDeployedAsar({ deployedAsar, projectRoot }) {
       ['dist/deviceChooser.js', '连接设备'],
       ['dist/webauthn.js', '选择通行密钥'],
       ['dist/cablev2.js', '使用手机或平板电脑'],
-      ['dist/remote/disconnectedPage.js', '正在重新连接...'],
+      ['dist/remote/disconnectedPage.js', '正在重新连接…'],
       ['dist/remote/signInCallback.js', '登录成功'],
       ['dist/remote/sshPrompts.js', '请触碰你的安全密钥'],
       ['dist/remote/sshErrorText.js', '错误代码：'],

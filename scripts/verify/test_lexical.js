@@ -241,7 +241,7 @@ async function runLexicalPromptVerification(i18nCode) {
     // 4. Other built-in slash command preset prompts (plugin & migrate-workflows)
     ctrl.setRawContent('plugin', ' Create a plugin that ...', { rawText: '[plugin](slashCommand;plugin)' });
     await new Promise((resolve) => setTimeout(resolve, 15));
-    assert.strictEqual(ctrl.getText(), ' 创建一个插件，功能是...');
+    assert.strictEqual(ctrl.getText(), ' 创建一个插件，功能是…');
 
     ctrl.setRawContent('migrate-workflows', ' migrate my existing workflows to skills', {
       rawText: '[/migrate-workflows](slashCommand;migrate-workflows)'
