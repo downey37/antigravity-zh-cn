@@ -2045,7 +2045,12 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
     ['Copy gh auth login command', '复制 gh auth login 命令'],
     ['Welcome to Antigravity', '欢迎使用 Antigravity'],
     ['Nothing is running on port 3000', '端口 3000 上未运行任何服务'],
-    ['Automatically create a new Git workspace when the conversation starts, Worktree from repo-a, and reuse repo-b', '启动会话时自动创建新的 Git 工作区，从 repo-a 创建工作树，并复用 repo-b']
+    ['Automatically create a new Git workspace when the conversation starts, Worktree from repo-a, and reuse repo-b', '启动会话时自动创建新的 Git 工作区，从 repo-a 创建工作树，并复用 repo-b'],
+    ['Configure remote control, network secrets, environment variables, and runtime settings for your local and remote environments.', '为你的本地和远程环境配置远程控制、网络密钥、环境变量与运行时设置。'],
+    ['Configure remote control, network secrets, environment variables, and runtime settings for your local and cloud environments.', '为你的本地和云端环境配置远程控制、网络密钥、环境变量与运行时设置。'],
+    ['The remote workspace is not running', '远程工作区未在运行'],
+    ['No remote workspaces', '暂无远程工作区'],
+    ['No remote projects', '暂无远程项目']
   ];
   for (const [en, zh] of dynamicEssenceCases) {
     assert.strictEqual(api.translateString(en), zh, `Official dynamic essence mismatch for: ${en}`);
