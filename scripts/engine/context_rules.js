@@ -110,11 +110,18 @@ function createContextRules() {
 
   function isThinkingNoneContext(contextEl) {
     if (!contextEl || !contextEl.closest) return false;
-    if (contextEl.closest('[data-testid*="thinking"], [aria-label*="Thinking"], [aria-label*="思考深度"]')) {
+    if (
+      contextEl.closest(
+        '[data-testid*="thinking"], [aria-label*="Thinking"], [aria-label*="思考深度"], ' +
+        '[data-testid="model-selector-effort-option"], ' +
+        '[data-testid="model-selector-picker-effort-pill"], ' +
+        '[data-testid="model-selector-picker-effort-box"]'
+      )
+    ) {
       return true;
     }
     const listbox = contextEl.closest('[role="listbox"], [role="menu"], [role="radiogroup"]');
-    if (listbox && /Thinking Level|思考深度/.test(listbox.textContent || '')) {
+    if (listbox && /Thinking Level|Thinking effort|思考深度/i.test(listbox.textContent || '')) {
       return true;
     }
     return false;
@@ -695,6 +702,33 @@ function createContextRules() {
     return Boolean(menu && typeof menu.querySelector === 'function' && menu.querySelector('[data-testid="conversation-pin-workspace-menu-item"]'));
   }
 
+  function isSnoozeTomorrowTimeContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(
+      contextEl.closest('[data-testid="conversation-snooze-menu-tomorrow"], [data-testid="conversation-snooze-preset-tomorrow"]')
+    );
+  }
+
+  function isContextUsageFreeContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(contextEl.closest('[data-testid="context-usage-panel"]'));
+  }
+
+  function isLiveTurnSpeakerContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(contextEl.closest('[data-testid="live-turn-speaker"]'));
+  }
+
+  function isComputerConfirmationCardContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(contextEl.closest('[data-testid="computer-confirmation-card"]'));
+  }
+
+  function isSnoozeNowBadgeContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(contextEl.closest('[data-testid="conversation-snooze-badge"]'));
+  }
+
   function getSettingsPageSubtitleContainer(contextEl) {
     let cur = contextEl;
     while (cur && cur.nodeType === 1) {
@@ -762,6 +796,11 @@ function createContextRules() {
     isSideQuestionOriginShowContext,
     isVoiceCancelRecordingContext,
     isPinConversationOnlyContext,
+    isSnoozeTomorrowTimeContext,
+    isContextUsageFreeContext,
+    isLiveTurnSpeakerContext,
+    isComputerConfirmationCardContext,
+    isSnoozeNowBadgeContext,
     getSettingsPageSubtitleContainer,
     isAutoMtEligibleContext
   };

@@ -93,6 +93,28 @@ function createDynamicRules(helpers) {
     if (/^ran commands?$/.test(c)) return '已运行命令';
     if (/^edited files?$/.test(c)) return '已编辑文件';
     if (/^edited artifacts?$/.test(c)) return '已编辑产物';
+    if (/^checked memor(?:y|ies)$/.test(c)) return '已检查记忆';
+    if (/^updated memor(?:y|ies)$/.test(c)) return '已更新记忆';
+    return null;
+  }
+
+  function translateComputerUseActivity(str) {
+    const s = normalizeKey(str);
+    let m = s.match(/^Using computer\s*\u00b7\s*Thinking\s*\((\d+)s\)(?:\.\.\.)?$/i);
+    if (m) return `正在使用电脑 · 正在思考（${m[1]} 秒）…`;
+    if (/^Using computer\s*\u00b7\s*Thinking(?:\.\.\.)?$/i.test(s)) return '正在使用电脑 · 正在思考…';
+    m = s.match(/^Using computer\s*\u00b7\s*(.+?)\s*\u00b7\s*Thinking\s*\((\d+)s\)(?:\.\.\.)?$/i);
+    if (m) return `正在使用电脑 · ${m[1]} · 正在思考（${m[2]} 秒）…`;
+    m = s.match(/^Using computer\s*\u00b7\s*(.+?)\s*\u00b7\s*Thinking(?:\.\.\.)?$/i);
+    if (m) return `正在使用电脑 · ${m[1]} · 正在思考…`;
+    m = s.match(/^Using computer\s*\u00b7\s*(.+?)\s*\u00b7\s*(.+?)\s*\((\d+)s\)$/i);
+    if (m) return `正在使用电脑 · ${m[1]} · ${translateBrowserAction(m[2])}（${m[3]} 秒）`;
+    m = s.match(/^Using computer\s*\u00b7\s*(.+?)\s*\u00b7\s*(.+)$/i);
+    if (m) return `正在使用电脑 · ${m[1]} · ${translateBrowserAction(m[2])}`;
+    m = s.match(/^Using computer\s*\u00b7\s*(.+?)\s*\((\d+)s\)$/i);
+    if (m) return `正在使用电脑 · ${translateBrowserAction(m[1])}（${m[2]} 秒）`;
+    m = s.match(/^Using computer\s*\u00b7\s*(.+)$/i);
+    if (m) return `正在使用电脑 · ${translateBrowserAction(m[1])}`;
     return null;
   }
 
@@ -779,7 +801,7 @@ function createDynamicRules(helpers) {
     return orig;
   }
 
-  const KNOWN_MODEL_PREFIX_RE = /^(?:Claude|Gemini|Sonnet|Opus|Haiku|GPT(?:-OSS)?|Orchestrator|Argon|Carbon|Hydrogen|Neon|Flash)\b/i;
+  const KNOWN_MODEL_PREFIX_RE = /^(?:Claude|Gemini|Sonnet|Opus|Haiku|GPT(?:-OSS)?|Orchestrator|Argon|Carbon|Helium|Hydrogen|Neon|Flash)\b/i;
 
   function translateModelItem(raw) {
     const s = String(raw || '').trim();
@@ -865,6 +887,7 @@ function createDynamicRules(helpers) {
     const low = s.toLowerCase();
     const map = {
       'speed and efficiency in execution tasks': '以获得更高效的任务执行体验',
+      'speed and efficiency': '以获得更高的速度与效率',
       'your hardest, long-horizon tasks': '以处理最具挑战性的长周期任务',
       'most deep reasoning and complex problems': '以处理大多数深度推理与复杂问题',
       'deep reasoning': '以进行深度推理',
@@ -948,7 +971,7 @@ function createDynamicRules(helpers) {
       'more models': '更多模型'
     };
     if (Object.prototype.hasOwnProperty.call(map, low)) return map[low];
-    if (/^(?:Claude|Gemini|Sonnet|Opus|GPT|Orchestrator|Argon|Carbon|Hydrogen|Neon)\b/i.test(s)) return s;
+    if (/^(?:Claude|Gemini|Sonnet|Opus|GPT|Orchestrator|Argon|Carbon|Helium|Hydrogen|Neon)\b/i.test(s)) return s;
     return null;
   }
 
@@ -990,7 +1013,7 @@ function createDynamicRules(helpers) {
     }
 
     // 3. "{Model} [is/are] now available (in Antigravity)[.!]"
-    m = s.match(/^((?:Claude|Gemini|Sonnet|Opus|Haiku|GPT(?:-OSS)?|Orchestrator|Argon|Carbon|Hydrogen|Neon|Flash)\b[^.!?]*?)\s+(?:(?:is|are)\s+)?now\s+available(\s+in\s+Antigravity)?([.!])?$/i);
+    m = s.match(/^((?:Claude|Gemini|Sonnet|Opus|Haiku|GPT(?:-OSS)?|Orchestrator|Argon|Carbon|Helium|Hydrogen|Neon|Flash)\b[^.!?]*?)\s+(?:(?:is|are)\s+)?now\s+available(\s+in\s+Antigravity)?([.!])?$/i);
     if (m) {
       const punct = m[3] === '!' ? '！' : '。';
       return m[2] ? `${m[1].trim()} 现已在 Antigravity 中开放${punct}` : `${m[1].trim()} 现已开放${punct}`;
@@ -1219,7 +1242,7 @@ function createDynamicRules(helpers) {
     }
 
     // 12f. 模型替代与会话自动迁移提示
-    m = s.match(/^(.+?)\s+(is\s+being|will\s+be|has\s+been|is)\s+replaced\s+by\s+((?:Claude|Gemini|Sonnet|Opus|Haiku|GPT(?:-OSS)?|Orchestrator|Argon|Carbon|Hydrogen|Neon|Flash)\b[^.!?]*?)(?:\s+(on|starting\s+on|starting)\s+(.+?))?\.?$/i);
+    m = s.match(/^(.+?)\s+(is\s+being|will\s+be|has\s+been|is)\s+replaced\s+by\s+((?:Claude|Gemini|Sonnet|Opus|Haiku|GPT(?:-OSS)?|Orchestrator|Argon|Carbon|Helium|Hydrogen|Neon|Flash)\b[^.!?]*?)(?:\s+(on|starting\s+on|starting)\s+(.+?))?\.?$/i);
     if (m) {
       const subj = translateNoticeSubject(m[1]);
       const verb = /^has/i.test(m[2]) ? '已由' : '将由';
@@ -1231,11 +1254,11 @@ function createDynamicRules(helpers) {
       }
       return joinZhSegment(joinZhSegment('', subj, verb), target, '替代。');
     }
-    m = s.match(/^Replaced\s+by\s+((?:Claude|Gemini|Sonnet|Opus|Haiku|GPT(?:-OSS)?|Orchestrator|Argon|Carbon|Hydrogen|Neon|Flash)\b[^.!?]*?)\.?$/i);
+    m = s.match(/^Replaced\s+by\s+((?:Claude|Gemini|Sonnet|Opus|Haiku|GPT(?:-OSS)?|Orchestrator|Argon|Carbon|Helium|Hydrogen|Neon|Flash)\b[^.!?]*?)\.?$/i);
     if (m) {
       return joinZhSegment('已由', translateModelList(m[1]), '替代。');
     }
-    m = s.match(/^(?:After\s+(.+?),\s+)?(?:(existing|active|new)\s+)?(?:conversations|chats|sessions)(?:\s+using\s+(.+?))?\s+will\s+(automatically\s+)?(?:switch|migrate|default|move|be\s+routed)\s+to\s+((?:Claude|Gemini|Sonnet|Opus|Haiku|GPT(?:-OSS)?|Orchestrator|Argon|Carbon|Hydrogen|Neon|Flash)\b[^.!?]*?)\.?$/i);
+    m = s.match(/^(?:After\s+(.+?),\s+)?(?:(existing|active|new)\s+)?(?:conversations|chats|sessions)(?:\s+using\s+(.+?))?\s+will\s+(automatically\s+)?(?:switch|migrate|default|move|be\s+routed)\s+to\s+((?:Claude|Gemini|Sonnet|Opus|Haiku|GPT(?:-OSS)?|Orchestrator|Argon|Carbon|Helium|Hydrogen|Neon|Flash)\b[^.!?]*?)\.?$/i);
     if (m) {
       const afterPrefix = m[1] ? `${formatEnDateToZh(m[1])}后，` : '';
       const adj = m[2] ? ({ existing: '现有', active: '当前活跃的', new: '新建' }[m[2].toLowerCase()] || '') : '';
@@ -1362,7 +1385,7 @@ function createDynamicRules(helpers) {
     }
 
     // 24. "(Please) Switch / Consider switching / Migrate / Try / Use / We recommend {Model(s)} [instead] [for ...]."
-    m = s.match(/^(Please\s+switch|Switch|Consider\s+switching|Please\s+migrate|Migrate|Transition)\s+to\s+((?:Claude|Gemini|Sonnet|Opus|Haiku|GPT(?:-OSS)?|Orchestrator|Argon|Carbon|Hydrogen|Neon|Flash|another\s+available\s+model|another\s+model|a\s+newer\s+model|newer\s+models)\b[^.!?]*?)(?:\s+instead)?(?:\s+for\s+([^.!?]+))?\.?$/i);
+    m = s.match(/^(Please\s+switch|Switch|Consider\s+switching|Please\s+migrate|Migrate|Transition)\s+to\s+((?:Claude|Gemini|Sonnet|Opus|Haiku|GPT(?:-OSS)?|Orchestrator|Argon|Carbon|Helium|Hydrogen|Neon|Flash|another\s+available\s+model|another\s+model|a\s+newer\s+model|newer\s+models)\b[^.!?]*?)(?:\s+instead)?(?:\s+for\s+([^.!?]+))?\.?$/i);
     if (m) {
       const rawLead = m[1].toLowerCase();
       const lead = rawLead.startsWith('consider') ? '建议切换到'
@@ -1374,7 +1397,7 @@ function createDynamicRules(helpers) {
       const tail = reasonZh ? `${reasonZh}。` : '。';
       return joinZhSegment(lead, target, tail);
     }
-    m = s.match(/^(Please\s+try|Try|Please\s+use|Use)\s+((?:Claude|Gemini|Sonnet|Opus|Haiku|GPT(?:-OSS)?|Orchestrator|Argon|Carbon|Hydrogen|Neon|Flash)\b[^.!?]*?)(?:\s+(instead))?(?:\s+for\s+([^.!?]+))?\.?$/i);
+    m = s.match(/^(Please\s+try|Try|Please\s+use|Use)\s+((?:Claude|Gemini|Sonnet|Opus|Haiku|GPT(?:-OSS)?|Orchestrator|Argon|Carbon|Helium|Hydrogen|Neon|Flash)\b[^.!?]*?)(?:\s+(instead))?(?:\s+for\s+([^.!?]+))?\.?$/i);
     if (m) {
       const isTry = /try/i.test(m[1]);
       const isInstead = Boolean(m[3]);
@@ -1385,7 +1408,7 @@ function createDynamicRules(helpers) {
       const tail = reasonZh ? `${reasonZh}。` : '。';
       return joinZhSegment(lead, target, tail);
     }
-    m = s.match(/^We\s+recommend\s+(?:(switching\s+to|migrating\s+to|using|trying)\s+)?((?:Claude|Gemini|Sonnet|Opus|Haiku|GPT(?:-OSS)?|Orchestrator|Argon|Carbon|Hydrogen|Neon|Flash)\b[^.!?]*?)(?:\s+instead)?(?:\s+for\s+([^.!?]+))?\.?$/i);
+    m = s.match(/^We\s+recommend\s+(?:(switching\s+to|migrating\s+to|using|trying)\s+)?((?:Claude|Gemini|Sonnet|Opus|Haiku|GPT(?:-OSS)?|Orchestrator|Argon|Carbon|Helium|Hydrogen|Neon|Flash)\b[^.!?]*?)(?:\s+instead)?(?:\s+for\s+([^.!?]+))?\.?$/i);
     if (m) {
       const act = (m[1] || '').toLowerCase();
       const lead = act.startsWith('switch') ? '建议切换到'
@@ -1657,7 +1680,7 @@ function createDynamicRules(helpers) {
     [/^Worked for\s+(.+?)\s*·\s*(.+)$/i, (_, d, v) => `已运行 ${translateDuration(d)} · ${v}`],
     [/^Worked for\s+(.+)$/i, (_, d) => `已运行 ${translateDuration(d)}`],
     [/^(\d+)\s+updates?$/i, '$1 条更新'],
-    [/^(?:Explored(?:\s+(?:files?|artifacts?))?|Ran\s+commands?|Edited\s+(?:files?|artifacts?))(?:\s*,\s*(?:ran\s+commands?|edited\s+(?:files?|artifacts?)))+$/i, (m) => m.split(/\s*,\s*/).map((p) => translateCompletedToolSummaryClause(p) || p).join('，')],
+    [/^(?:Explored(?:\s+(?:files?|artifacts?))?|Ran\s+commands?|Edited\s+(?:files?|artifacts?)|Checked\s+memor(?:y|ies)|Updated\s+memor(?:y|ies))(?:\s*,\s*(?:ran\s+commands?|edited\s+(?:files?|artifacts?)|checked\s+memor(?:y|ies)|updated\s+memor(?:y|ies)))+$/i, (m) => m.split(/\s*,\s*/).map((p) => translateCompletedToolSummaryClause(p) || p).join('，')],
     [/^Ran\s+(\d+)\s+commands?$/i, '已运行 $1 条命令'],
     [/^Running\s+(\d+)\s+commands?$/i, '正在运行 $1 条命令'],
     [/^Explored\s+(\d+)\s+files?$/i, '已浏览 $1 个文件'],
@@ -2244,6 +2267,8 @@ function createDynamicRules(helpers) {
     [/^(Disable|Enable)\s+(.+?)\s+tool for\s+(.+)$/i, (_, act, tool, target) => `为 ${target} ${act.toLowerCase() === 'disable' ? '禁用' : '启用'} ${tool} 工具`],
     [/^Open\s+(.+?)\s+skill$/i, '打开 $1 技能'],
     [/^Run\s+(.+?)\s+now$/i, '立即运行 $1'],
+    [/^Resume\s+environment\s+to\s+load\s+(.+)$/i, (_, what) => joinZhSegment('恢复环境以加载', translateEntityNoun(what), '')],
+    [/^Resuming\s+environment\s+to\s+load\s+(.+)$/i, (_, what) => joinZhSegment('正在恢复环境以加载', translateEntityNoun(what), '')],
     [/^Resume\s+(\d+)\s+comment\s+drafts?$/i, '恢复 $1 条批注草稿'],
     [/^Copy\s+(Project|Workspace)\s+Name$/i, (_, n) => `复制${translateEntityNoun(n)}名称`],
     [/^Pause\s+(.+)$/i, (m, t) => isSafeDynamicTarget(t) ? `暂停 ${translateTargetOrKeep(t)}` : m],
@@ -2260,6 +2285,7 @@ function createDynamicRules(helpers) {
     [/^Remove context from\s+(.+)$/i, '从 $1 移除上下文'],
     [/^Hide\s+(.+?)\s+from this list$/i, '从此列表中隐藏 $1'],
     [/^Show\s+(.+?)\s+in the list again$/i, '重新在列表中显示 $1'],
+    [/^Remove header\s+(\d+)$/i, '移除请求头 $1'],
     [/^Remove\s+(.+)$/i, (m, t) => isSafeDynamicTarget(t) ? `移除 ${translateTargetOrKeep(t)}` : m],
     [/^Copy\s+(.+?)\s+command$/i, '复制 $1 命令'],
     [/^Copy\s+(.+)$/i, (m, t) => isSafeDynamicTarget(t) ? `复制 ${translateTargetOrKeep(t)}` : m],
@@ -2463,7 +2489,103 @@ function createDynamicRules(helpers) {
     [/^Exited with code\s+(-?\d+)\.$/i, '已退出，退出代码为 $1。'],
     [/^Nothing is running on port\s+(\d+)$/i, '端口 $1 上未运行任何服务'],
     [/^The preview did not respond on port\s+(\d+)\.$/i, '预览在端口 $1 上未响应。'],
-    [/^Retry loading\s+(.+?)\s+configuration$/i, '重试加载 $1 配置']
+    [/^Retry loading\s+(.+?)\s+configuration$/i, '重试加载 $1 配置'],
+
+    // v2.42.0 新增动态模板：电脑操控实时栏/确认卡、Cookie 导入全家族、费用明细、插件包差异、Swarm Hive 协作板及通用 ICU
+    [/^Using computer\s*\u00b7\s*.+$/i, (m) => translateComputerUseActivity(m) || m],
+    [/^(Send|Delete|Share|Purchase|Confirm action|Foreground action)\s+in\s+(.+)$/i, (_, act, app) => {
+      const map = {
+        send: '发送操作',
+        delete: '删除操作',
+        share: '分享操作',
+        purchase: '购买操作',
+        'confirm action': '确认操作',
+        'foreground action': '前台操作'
+      };
+      return `在 ${app} 中执行${map[act.toLowerCase()] || act}`;
+    }],
+    [/^(.+?),\s+(live|completed)$/i, (m, app, st) => /^https?:\/\//i.test(app) ? m : `${app}，${st.toLowerCase() === 'live' ? '实时控制中' : '已完成'}`],
+    [/^Signed by\s+(.+)$/i, '签名机构：$1'],
+    [/^Always isn't offered for\s+(.+?):\s+it runs as a standalone executable without an app bundle\.$/i, '无法为 $1 提供“始终允许”：它作为独立可执行文件运行，没有应用包。'],
+    [/^(.+?)\s+can't be controlled by Computer Use\.\s+Browser Use is disabled by your organization's administrator\.$/i, '电脑操控无法控制 $1。你的组织管理员已禁用浏览器操控功能。'],
+    [/^(.+?)\s+can't be controlled by Computer Use\.\s+Set up Browser Use in Browser Settings to handle web pages\.$/i, '电脑操控无法控制 $1。请在浏览器设置中配置浏览器操控以处理网页。'],
+    [/^(.+?)\s+can't be controlled by Computer Use\.\s+Browser Use isn't available to handle web pages right now\.$/i, '电脑操控无法控制 $1。当前无法使用浏览器操控处理网页。'],
+    [/^Imported\s+(\d+)\s+cookies?\s+for\s+(.+?)\s+from\s+([^.]+)\.\s+No cookies found for\s+(.+?)\s+in Chrome\.$/i, '已从 $3 导入 $2 的 $1 个 Cookie。在 Chrome 中未找到 $4 的 Cookie。'],
+    [/^Imported\s+(\d+)\s+cookies?\s+for\s+1\s+site;\s*couldn't import\s+(.+?)\.$/i, '已为 1 个网站导入 $1 个 Cookie；无法导入 $2。'],
+    [/^Imported\s+(\d+)\s+cookies?\s+for\s+(.+?)\s+from\s+(.+?)\s+and reloaded\s+(.+?)\.$/i, '已从 $3 导入 $2 的 $1 个 Cookie，并重新加载了 $4。'],
+    [/^Imported\s+(\d+)\s+cookies?\s+for\s+(.+?)\s+from\s+([^.]+)\.$/i, '已从 $3 导入 $2 的 $1 个 Cookie。'],
+    [/^Imported\s+(\d+)\s+cookies?\s+from\s+([^.]+)\s+and reloaded\s+(.+?)\.$/i, '已从 $2 导入 $1 个 Cookie，并重新加载了 $3。'],
+    [/^Imported\s+(\d+)\s+cookies?\s+from\s+([^.]+)\.$/i, '已从 $2 导入 $1 个 Cookie。'],
+    [/^Imported\s+(\d+)\s+cookies?\.$/i, '已导入 $1 个 Cookie。'],
+    [/^Updated\s+(\d+)\s+sites?\.\s+No cookies found for\s+(.+?)\s+in Chrome\.$/i, '已更新 $1 个网站。在 Chrome 中未找到 $2 的 Cookie。'],
+    [/^Updated\s+(\d+)\s+sites?;\s*couldn't import\s+(.+?)\.$/i, '已更新 $1 个网站；无法导入 $2。'],
+    [/^Updated\s+(\d+)\s+sites?\.$/i, '已更新 $1 个网站。'],
+    [/^Couldn't import cookies for\s+(\d+)\s+sites?\.\s+Try again\.$/i, '无法为 $1 个网站导入 Cookie，请重试。'],
+    [/^Couldn't import cookies for\s+(.+?)\.\s+Try again\.$/i, '无法为 $1 导入 Cookie，请重试。'],
+    [/^(Input|Output|Cache):\s*(.+?)\s*\/\s*1M tokens$/i, (_, kind, price) => `${({ input: '输入', output: '输出', cache: '缓存' })[kind.toLowerCase()]}：${price} / 百万 Token`],
+    [/^Remote active\s*\((\d+)\)$/i, '远程活跃（$1）'],
+    [/^(\d+)\s+rule items?\s+from selected apps$/i, '来自所选应用的 $1 条规则'],
+    [/^(\d+)\s+skills?,\s*MCP servers?,\s*(?:or|and)\s+tools?\s+from selected apps$/i, '来自所选应用的 $1 项技能、MCP 服务或工具'],
+    [/^(\d[\d,]*)\s+plugins?\.\s+Add bundle installs\s+(\d[\d,]*)\s+plugins?;\s*the ones you already have stay as they are\.\s+(\d[\d,]*)\s+plugins?\s+blocked by organization policy\s+(?:is|are)\s+skipped\.$/i, '$1 个插件。点击“添加插件包”将安装 $2 个插件；已安装的插件将保持不变。系统将跳过 $3 个已被组织策略阻止的插件。'],
+    [/^(\d[\d,]*)\s+plugins?\.\s+Add bundle installs\s+(\d[\d,]*)\s+plugins?\.\s+(\d[\d,]*)\s+plugins?\s+blocked by organization policy\s+(?:is|are)\s+skipped\.$/i, '$1 个插件。点击“添加插件包”将安装 $2 个插件。系统将跳过 $3 个已被组织策略阻止的插件。'],
+    [/^(\d[\d,]*)\s+plugins?\.$/i, '$1 个插件。'],
+    [/^All plugins in this bundle are blocked by organization policy:\s*(.+)$/i, '此插件包中的所有插件均已被组织策略阻止：$1'],
+    [/^Remaining plugins in this bundle are blocked by organization policy:\s*(.+)$/i, '此插件包中的其余插件均已被组织策略阻止：$1'],
+    [/^New version\s+(.+)$/i, '新版本 $1'],
+    [/^Review setup for\s+(.+)$/i, '检查 $1 的配置'],
+    [/^Setup required to finish updating\s+(.+)$/i, '需要完成配置以结束 $1 的更新'],
+    [/^Include\s+(.+?)\s+in bundle$/i, '在插件包中包含 $1'],
+    [/^Retry updating\s+(.+)$/i, '重试更新 $1'],
+    [/^Updated (with|in)\s+(.+)$/i, (_, prep, bundles) => prep.toLowerCase() === 'with' ? `随 ${bundles} 一同更新` : `已在 ${bundles} 中更新`],
+    [/^(Added|Removed) with update in\s+(.+)$/i, (_, act, bundles) => `随 ${bundles} 更新${act.toLowerCase() === 'added' ? '新增' : '移除'}`],
+    [/^Adds\s+(.+?)\s*\u00b7\s*Removes\s+(.+)$/i, '新增 $1 · 移除 $2'],
+    [/^Failed to update\s+(.+)$/i, (m, t) => isSafeDynamicTarget(t) ? `更新 ${translateTargetOrKeep(t)} 失败` : m],
+    [/^Expires in\s+(.+)$/i, (_, d) => `将在 ${translateDuration(d)}后过期`],
+    [/^Conversation:\s*(.+)$/i, '会话：$1'],
+    [/^Also saved in\s+(.+)$/i, '也已保存至 $1'],
+    [/^Open\s+(.+?)\s+automation details$/i, '打开 $1 自动化任务详情'],
+    [/^Unpair\s+(.+?)\s*\(([^)]+)\)$/i, '取消配对 $1（$2）'],
+    [/^(.+?)\s+connected to this computer\.$/i, '$1 已连接到此电脑。'],
+    [/^Unable to load image:\s*(.+)$/i, '无法加载图片：$1'],
+    [/^Failed to load page\s+(\d+):\s*(.+)$/i, '加载第 $1 页失败：$2'],
+    [/^(.+?)\s+annotation on page\s+(\d+)$/i, '第 $2 页上的 $1 批注'],
+    [/^Header\s+(\d+)\s+(name|value)$/i, (_, n, kind) => `请求头 ${n} ${kind.toLowerCase() === 'name' ? '名称' : '值'}`],
+    [/^(Searching|Searched)\s+([a-z0-9-]+(?:\.[a-z0-9-]+)+)\s+for\s+"(.+)"$/i, (_, act, dom, q) => `${act.toLowerCase() === 'searching' ? '正在搜索' : '已搜索'} ${dom}：“${q}”`],
+    [/^Model:\s*(.+)$/i, (_, rest) => `模型：${translateModelWithEffort(rest.trim()) || translateModelParenEffort(rest.trim()) || rest.trim()}`],
+    [/^(\d+)\s+waiting on\s+@([A-Za-z0-9_-]+)$/i, '$1 个正在等待 @$2'],
+    [/^(\d+)\s+stuck$/i, '$1 个已卡住'],
+    [/^(\d+)\s+needs?\s+you$/i, '$1 项需要你处理'],
+    [/^(\d+)\s+in review$/i, '$1 项审核中'],
+    [/^(\d+)\s+threads?\s+open$/i, '$1 个话题进行中'],
+    [/^(\d+)\s+active$/i, '$1 个活跃中'],
+    [/^Up next\s*\u00b7\s*(\d+)$/i, '接下来 · $1'],
+    [/^Thinking:\s*(.+)$/i, '思考：$1'],
+    [/^last seen\s+(\d+\s*[mhd])\s+ago$/i, (_, d) => `上次活跃于 ${translateDuration(d)}前`],
+    [/^@([A-Za-z0-9_-]+)\s+(ran out of quota|looks stuck|hit an error)$/i, (_, who, what) => {
+      const low = what.toLowerCase();
+      if (low === 'ran out of quota') return `@${who} 配额已耗尽`;
+      if (low === 'looks stuck') return `@${who} 似乎已卡住`;
+      return `@${who} 遇到错误`;
+    }],
+    [/^Working for\s+@([A-Za-z0-9_-]+)$/i, '正在为 @$1 处理'],
+    [/^(\d+)\s+of\s+(\d+)\s+tasks?\s+done$/i, '已完成 $1 / $2 项任务'],
+    [/^(\d+)\s+of\s+(\d+)\s+done$/i, '已完成 $1 / $2'],
+    [/^(\d+)\s+bees?$/i, '$1 个蜂群节点'],
+    [/^Now\s*\u00b7\s*(\d+)\s*\/\s*(\d+)$/i, '当前 · $1 / $2'],
+    [/^read #(\d+)\s*\u00b7\s*updated\s+(.+?)\s+ago$/i, (_, seq, dur) => `已读 #${seq} · 更新于 ${translateDuration(dur)}前`],
+    [/^(\d+)\s+posts?\s+since the view was updated$/i, '自上次更新视图以来新增 $1 条动态'],
+    [/^The narrator's last step failed:\s*(.+)$/i, '摘要记录员上一步执行失败：$1'],
+    [/^overview\s*\u00b7\s*from the narrator's notes\s*\u00b7\s*the narrator's view failed\s*\((.+)\)$/i, '概览 · 来自摘要记录员 (Narrator) 笔记 · 记录员视图加载失败（$1）'],
+    [/^Loading earlier posts(?:\.\.\.|…)\s*\((\d+)\s+older\)$/i, '正在加载更早的动态…（还有 $1 条更早动态）'],
+    [/^Retry loading\s+(\d+)\s+earlier posts?$/i, '重试加载 $1 条更早动态'],
+    [/^Show\s+(\d+)\s+earlier posts?\s*\((\d+)\s+older\)$/i, '显示 $1 条更早动态（还有 $2 条更早动态）'],
+    [/^Loading\s+(\d+)\s+earlier posts?\.$/i, '正在加载 $1 条更早动态。'],
+    [/^(\d+)\s+earlier posts?\s+could not be loaded\.$/i, '无法加载 $1 条更早动态。'],
+    [/^Post #(\d+)\s+was not found$/i, '未找到动态 #$1'],
+    [/^Everyone in #([A-Za-z0-9_-]+)$/i, '#$1 中的所有成员'],
+    [/^#([A-Za-z0-9_-]+)\s+is archived:\s*this addresses nobody$/i, '#$1 已归档：此消息不会送达任何成员'],
+    [/^GIF ready\s*\((\d+)\s+frames?,\s*([^)]+)\)\s*[—–-]\s*right-click image to save\.$/i, 'GIF 已就绪（$1 帧，$2）— 右键图片即可保存。'],
+    [/^(\d+)\s+frames?\s*\u00b7\s*(.+)$/i, '$1 帧 · $2']
   ];
 
   return {

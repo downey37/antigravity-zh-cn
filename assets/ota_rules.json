@@ -1,31 +1,17 @@
 [
   {
-    "pattern": "^Updated\\s+((?:\\d{4}年\\s*)?\\d{1,2}月\\s*\\d{1,2}日)(?:[,，]\\s*|\\s+)((?:(?:凌晨|上午|中午|下午|晚上)\\s*)?\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*(?:AM|PM))?)$",
+    "pattern": "^Updated\\s+((?:\\d{4}年\\s*)?\\d{1,2}月\\s*\\d{1,2}日|\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?:[,，]\\s*|\\s+)((?:(?:凌晨|上午|中午|下午|晚上)\\s*)?\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*(?:AM|PM))?)$",
     "flags": "i",
     "replace": "更新于 $1 $2",
     "requireAscii": false,
     "id": "updated-zh-date-time"
   },
   {
-    "pattern": "^Updated\\s+((?:\\d{4}年\\s*)?\\d{1,2}月\\s*\\d{1,2}日)$",
+    "pattern": "^Updated\\s+((?:\\d{4}年\\s*)?\\d{1,2}月\\s*\\d{1,2}日|(?:凌晨|上午|中午|下午|晚上)\\s*\\d{1,2}:\\d{2}(?::\\d{2})?)$",
     "flags": "i",
     "replace": "更新于 $1",
     "requireAscii": false,
-    "id": "updated-zh-date-only"
-  },
-  {
-    "pattern": "^Updated\\s+((?:凌晨|上午|中午|下午|晚上)\\s*\\d{1,2}:\\d{2}(?::\\d{2})?)$",
-    "flags": "i",
-    "replace": "更新于 $1",
-    "requireAscii": false,
-    "id": "updated-zh-clock"
-  },
-  {
-    "pattern": "^Updated\\s+(\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)(?:[,，]\\s*|\\s+)((?:(?:凌晨|上午|中午|下午|晚上)\\s*)?\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*(?:AM|PM))?)$",
-    "flags": "i",
-    "replace": "更新于 $1 $2",
-    "requireAscii": false,
-    "id": "updated-num-date-time"
+    "id": "updated-zh-date-or-clock"
   },
   {
     "pattern": "^Higher limits on\\s+(Google AI Ultra 20x|Google AI Ultra 5x|Google AI Ultra|Google AI Pro|Google AI Plus|AI Ultra 20x|AI Ultra 5x|AI Ultra|AI Pro|AI Plus|AI Enterprise)$",
@@ -98,18 +84,11 @@
     "id": "n-left-count"
   },
   {
-    "pattern": "^·\\s*Expires\\s+(.+?)\\s*\\((\\d+)d left\\)$",
+    "pattern": "^(.*?)·\\s*Expires\\s+(.+?)\\s*\\((\\d+)d left\\)$",
     "flags": "i",
-    "replace": "· 有效期至 $1（剩余 $2 天）",
+    "replace": "$1· 有效期至 $2（剩余 $3 天）",
     "requireAscii": true,
     "id": "dot-expires-date-days"
-  },
-  {
-    "pattern": "^(.+?)\\s*·\\s*Expires\\s+(.+?)\\s*\\((\\d+)d left\\)$",
-    "flags": "i",
-    "replace": "$1 · 有效期至 $2（剩余 $3 天）",
-    "requireAscii": true,
-    "id": "prefix-dot-expires-date-days"
   },
   {
     "pattern": "^Redeemed (.+?)! (.+?) (?:are|is) back to 100%\\.$",
@@ -189,18 +168,46 @@
     "id": "no-cookies-found-for-chrome"
   },
   {
-    "pattern": "^Imported (.+) for (.+) from (.+) and reloaded (.+)\\.$",
+    "pattern": "^Imported (\\d+) cookies? for (.+?) from (.+?) and reloaded (.+)\\.$",
     "flags": "i",
-    "replace": "已从 $3 导入 $2 的 $1，并重新加载了 $4。",
+    "replace": "已从 $3 导入 $2 的 $1 个 Cookie，并重新加载了 $4。",
     "requireAscii": true,
     "id": "imported-cookies-reloaded"
   },
   {
-    "pattern": "^Imported (.+) for (.+) from (.+)\\.$",
+    "pattern": "^Imported (\\d+) cookies? for (.+?) from ([^.]+)\\. No cookies found for (.+) in Chrome\\.$",
     "flags": "i",
-    "replace": "已从 $3 导入 $2 的 $1。",
+    "replace": "已从 $3 导入 $2 的 $1 个 Cookie。在 Chrome 中未找到 $4 的 Cookie。",
+    "requireAscii": true,
+    "id": "imported-cookies-for-empty"
+  },
+  {
+    "pattern": "^Imported (\\d+) cookies? for (.+?) from ([^.]+)\\.$",
+    "flags": "i",
+    "replace": "已从 $3 导入 $2 的 $1 个 Cookie。",
     "requireAscii": true,
     "id": "imported-cookies-only"
+  },
+  {
+    "pattern": "^Imported (\\d+) cookies? from ([^.]+) and reloaded (.+)\\.$",
+    "flags": "i",
+    "replace": "已从 $2 导入 $1 个 Cookie，并重新加载了 $3。",
+    "requireAscii": true,
+    "id": "imported-cookies-from-chrome-reloaded"
+  },
+  {
+    "pattern": "^Imported (\\d+) cookies? from ([^.]+)\\.$",
+    "flags": "i",
+    "replace": "已从 $2 导入 $1 个 Cookie。",
+    "requireAscii": true,
+    "id": "imported-cookies-from-chrome"
+  },
+  {
+    "pattern": "^Updated (\\d+) sites?\\.$",
+    "flags": "i",
+    "replace": "已更新 $1 个网站。",
+    "requireAscii": true,
+    "id": "updated-n-sites"
   },
   {
     "pattern": "^(.+?):\\s*([\\d,]+)\\s+tokens?$",
@@ -679,7 +686,7 @@
     "id": "clone-from-host"
   },
   {
-    "pattern": "^([\\d,]+)\\s+users?$",
+    "pattern": "^(\\d+(?:\\.\\d+)?[KMB]\\+?|\\d[\\d,]*\\+?)\\s+users?$",
     "flags": "i",
     "replace": "$1 位用户",
     "requireAscii": true,
@@ -1337,7 +1344,7 @@
     "id": "swarm-exporting-pct"
   },
   {
-    "pattern": "^(?:Show|See) ([\\d,]+) more(?:\\.\\.\\.|…)?$",
+    "pattern": "^(?:Show|See) ([\\d,]+) more(?: (?:bundles?|skills?|plugins?|items?)|(?:\\.\\.\\.|…))?$",
     "flags": "i",
     "replace": "展开另外 $1 项",
     "requireAscii": true,
@@ -1372,13 +1379,6 @@
     "id": "env-plugin-source"
   },
   {
-    "pattern": "^(\\d+(?:\\.\\d+)?[KMB]\\+?|\\d[\\d,]*\\+) users?$",
-    "flags": "i",
-    "replace": "$1 位用户",
-    "requireAscii": true,
-    "id": "compact-users-count"
-  },
-  {
     "pattern": "^(\\d[\\d,]*) plugins?$",
     "flags": "i",
     "replace": "$1 个插件",
@@ -1386,11 +1386,11 @@
     "id": "n-plugins-count"
   },
   {
-    "pattern": "^See (\\d[\\d,]*) more (?:bundles?|skills?|plugins?|items?)$",
+    "pattern": "^Remote active \\((\\d+)\\)$",
     "flags": "i",
-    "replace": "展开另外 $1 项",
+    "replace": "远程活跃（$1）",
     "requireAscii": true,
-    "id": "see-n-more-noun"
+    "id": "remote-active-count"
   },
   {
     "pattern": "^See more in (.+)$",

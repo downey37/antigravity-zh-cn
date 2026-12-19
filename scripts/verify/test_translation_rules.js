@@ -45,6 +45,13 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   assert.strictEqual(api.translateString('无', coordEl), '无');
   assert.strictEqual(api.translateString('None', thinkingEl), '关闭思考');
   assert.strictEqual(api.translateString('无', thinkingEl), '关闭思考');
+  const effortOptionEl = makeEl({ tag: 'DIV', testid: 'model-selector-effort-option', attrs: { 'data-effort': 'none' } });
+  const effortPillEl = makeEl({ tag: 'BUTTON', testid: 'model-selector-picker-effort-pill', attrs: { 'data-effort': 'none' } });
+  const effortMenuEl = makeEl({ tag: 'DIV', attrs: { role: 'menu' }, text: 'Thinking effort' });
+  assert.strictEqual(api.translateString('None', effortOptionEl), '关闭思考');
+  assert.strictEqual(api.translateString('无', effortOptionEl), '关闭思考');
+  assert.strictEqual(api.translateString('None', effortPillEl), '关闭思考');
+  assert.strictEqual(api.translateString('None', makeEl({ tag: 'SPAN', parent: effortMenuEl })), '关闭思考');
 
   // 2. Recent UI fixes + regressions + dynamic rule spacing/tightening
   const cases = [
@@ -2069,6 +2076,130 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   for (const [en, zh] of dynamicEssenceCases) {
     assert.strictEqual(api.translateString(en), zh, `Official dynamic essence mismatch for: ${en}`);
   }
+
+  // D. v2.42.0 model tooltips, Marketplace, Swarm UI, Chrome Cookie Import, Computer Use & scoped disambiguations
+  const v242StaticAndDynamicCases = [
+    ['The precursor to Helium for speed and efficiency', 'Helium 的前代模型，主打速度与效率'],
+    ['Helium is now available in Antigravity.', 'Helium 现已在 Antigravity 中开放。'],
+    ['Hydrogen is being replaced by Helium.', 'Hydrogen 将由 Helium 替代。'],
+    ['Please switch to Helium for speed and efficiency.', '请切换到 Helium 以获得更高的速度与效率。'],
+    ['Model: Gemini Helium Medium', '模型：Gemini Helium 中'],
+    ['Checked memory', '已检查记忆'],
+    ['Updated memories', '已更新记忆'],
+    ['Explored files, checked memory, updated memories', '已浏览文件，已检查记忆，已更新记忆'],
+    ['readDir is not supported by the file system provider', '当前文件系统提供程序不支持 readDir'],
+    ['Message pending.', '消息待发送。'],
+    ['available', '可用'],
+    ['Pan', '平移'],
+    ['Grid', '网格'],
+    ['Fit', '自适应'],
+    ['Drag', '拖动'],
+    ['Scroll', '滚动'],
+    ['Wait', '等待'],
+    ['Site', '网站'],
+    ['Value', '值'],
+    ['Legal', '法律'],
+    ['See more in Legal', '查看更多：法律'],
+    ['See less in Legal', '收起：法律'],
+    ['Plugins in Legal', '法律中的插件'],
+    [
+      'Build 3D CAD models, PCBs & physics sims with a live 3D viewer — parametric parts, 2D DXF/DWG, schematics, FEA/CFD/SPICE, 3D printing & renders. Runs free local open-source tools or connects to licensed workstation & cloud CAD/ECAD/CAE/BIM.',
+      '使用实时 3D 查看器构建 3D CAD 模型、PCB 与物理仿真——涵盖参数化零件、2D DXF/DWG、原理图、FEA/CFD/SPICE、3D 打印与渲染。支持运行免费本地开源工具，或连接授权工作站及云端 CAD/ECAD/CAE/BIM。'
+    ],
+    [
+      'Create 3D models, worlds, materials, and asset packs from Antigravity. Inspect your Mint projects and retrieve finished assets, including GLB models.',
+      '在 Antigravity 中创建 3D 模型、场景世界、材质与素材包，检查你的 Mint 项目并获取包括 GLB 模型在内的成品资产。'
+    ],
+    [
+      'Interactive Deep Review manuscript and margin-comments viewer inside Antigravity with PDF bounding-box highlights, citation repair, live chat follow-up, and safe manuscript revisions.',
+      'Antigravity 内置的交互式 Deep Review 手稿与边注批注查看器，支持 PDF 选区高亮、引用修复、实时对话跟进与安全手稿修订。'
+    ],
+    ['Hive', '蜂巢'],
+    ['Searching earlier posts...', '正在搜索更早的动态…'],
+    ['Retry loading earlier posts', '重试加载更早的动态'],
+    ['Your swarm is starting', '你的 Swarm 协作正在启动'],
+    ['Waiting for the first update', '正在等待首条更新'],
+    ['Swarm stalled — no agents working', 'Swarm 已停滞 — 当前无运行中的智能体'],
+    ['Stuck: no recent progress', '已卡住：近期无进展'],
+    ['Showing the last good view.json; the current file is over 64 KB.', '当前显示的是上一份有效的 view.json；最新文件已超过 64 KB。'],
+    ['overview · from the narrator\'s notes · no view.html yet', '概览 · 来自摘要记录员 (Narrator) 笔记 · 暂无 view.html'],
+    ['paused: quota', '已暂停：配额不足'],
+    ['Remote active (3)', '远程活跃（3）'],
+    ['Imported 3 cookies for example.com from Chrome.', '已从 Chrome 导入 example.com 的 3 个 Cookie。'],
+    [
+      'Imported 3 cookies for example.com from Chrome Default. No cookies found for foo.com in Chrome.',
+      '已从 Chrome Default 导入 example.com 的 3 个 Cookie。在 Chrome 中未找到 foo.com 的 Cookie。'
+    ],
+    ['Imported 2 cookies from Chrome and reloaded example.com.', '已从 Chrome 导入 2 个 Cookie，并重新加载了 example.com。'],
+    ['Imported 2 cookies from Chrome Default.', '已从 Chrome Default 导入 2 个 Cookie。'],
+    ['Updated 2 sites.', '已更新 2 个网站。'],
+    ['Using computer · Safari · Thinking (5s)...', '正在使用电脑 · Safari · 正在思考（5 秒）…'],
+    ['Using computer · Safari · Drag (3s)', '正在使用电脑 · Safari · 拖动（3 秒）'],
+    ['Send in Mail', '在 Mail 中执行发送操作'],
+    ['Input: $1.25 / 1M tokens', '输入：$1.25 / 百万 Token'],
+    ['Output: $5.00 / 1M tokens', '输出：$5.00 / 百万 Token'],
+    ['Cache: $0.12 / 1M tokens', '缓存：$0.12 / 百万 Token'],
+    ['Resume environment to load files', '恢复环境以加载文件'],
+    ['Resuming environment to load workspace', '正在恢复环境以加载工作区'],
+    ['Remove header 3', '移除请求头 3'],
+    ['Header 2 name', '请求头 2 名称'],
+    ['Header 2 value', '请求头 2 值'],
+    ['Searching github.com for "antigravity"', '正在搜索 github.com：“antigravity”'],
+    ['Searching web for "antigravity"', '正在搜索网页：“antigravity”'],
+    ['2 waiting on @coordinator', '2 个正在等待 @coordinator'],
+    ['1 stuck', '1 个已卡住'],
+    ['3 of 5 tasks done', '已完成 3 / 5 项任务'],
+    ['Expires in 2 hours', '将在 2 小时后过期'],
+    ['Failed to load page 4: timeout', '加载第 4 页失败：timeout'],
+    ['Highlight annotation on page 2', '第 2 页上的 Highlight 批注']
+  ];
+  for (const [en, zh] of v242StaticAndDynamicCases) {
+    assert.strictEqual(api.translateString(en), zh, `v2.42.0 translation mismatch for: ${en}`);
+  }
+
+  // Attribute checks via translateElementAttrs (respecting dedupeAttrDict fallback)
+  const hydrogenTipIcon = makeEl({
+    tag: 'SPAN',
+    attrs: { 'aria-label': 'The precursor to Helium for speed and efficiency' }
+  });
+  api.translateElementAttrs(hydrogenTipIcon);
+  assert.strictEqual(hydrogenTipIcon.getAttribute('aria-label'), 'Helium 的前代模型，主打速度与效率');
+  const setupScriptInput = makeEl({
+    tag: 'TEXTAREA',
+    attrs: { placeholder: 'example:\nnpm ci && npm run build' }
+  });
+  api.translateElementAttrs(setupScriptInput);
+  assert.strictEqual(setupScriptInput.getAttribute('placeholder'), '例如：npm ci && npm run build');
+  const legalShelfBtn = makeEl({ tag: 'BUTTON', attrs: { 'aria-label': 'See more in Legal' } });
+  api.translateElementAttrs(legalShelfBtn);
+  assert.strictEqual(legalShelfBtn.getAttribute('aria-label'), '查看更多：法律');
+  const robotIconOpt = makeEl({ tag: 'BUTTON', attrs: { 'aria-label': 'Robot' } });
+  api.translateElementAttrs(robotIconOpt);
+  assert.strictEqual(robotIconOpt.getAttribute('aria-label'), '机器人');
+
+  // Scoped high-ambiguity disambiguation positive & negative guards
+  const ctxUsagePanel = makeEl({ tag: 'DIV', testid: 'context-usage-panel' });
+  assert.strictEqual(api.translateString('Free', makeEl({ tag: 'SPAN', parent: ctxUsagePanel })), '剩余可用');
+  assert.strictEqual(api.translateString('Free'), 'Free');
+  const liveSpeaker = makeEl({ tag: 'SPAN', testid: 'live-turn-speaker' });
+  assert.strictEqual(api.translateString('You', liveSpeaker), '你');
+  assert.strictEqual(api.translateString('You'), 'You');
+  const compConfirmCard = makeEl({ tag: 'DIV', testid: 'computer-confirmation-card' });
+  assert.strictEqual(api.translateString('Control', makeEl({ tag: 'DT', parent: compConfirmCard })), '控件');
+  assert.strictEqual(api.translateString('In', makeEl({ tag: 'DT', parent: compConfirmCard })), '所在位置');
+  assert.strictEqual(api.translateString('Control'), 'Control');
+  assert.strictEqual(api.translateString('In'), 'In');
+  const snoozeBadge = makeEl({ tag: 'SPAN', testid: 'conversation-snooze-badge' });
+  assert.strictEqual(api.translateString('Now', snoozeBadge), '现在');
+  assert.strictEqual(api.translateString('Now'), 'Now');
+  const snoozeTomorrow = makeEl({ tag: 'DIV', testid: 'conversation-snooze-menu-tomorrow' });
+  assert.strictEqual(api.translateString('9:00 AM', makeEl({ tag: 'SPAN', parent: snoozeTomorrow })), '上午 9:00');
+  assert.strictEqual(api.translateString('builtin', autoRowEl), '内置');
+  assert.strictEqual(api.translateString('builtin'), 'builtin');
+  const swarmV242Api = loadEngineInSandbox(i18nCode, 'plugin:', 'Swarm');
+  assert.strictEqual(swarmV242Api.translateString('Now'), '当前');
+  assert.strictEqual(swarmV242Api.translateString('system:'), '系统：');
+  assert.strictEqual(swarmV242Api.translateString('跟随系统：'), '系统：');
 
   const zhStart = performance.now();
   for (let i = 0; i < 1000; i++) {

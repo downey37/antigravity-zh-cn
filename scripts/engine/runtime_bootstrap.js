@@ -78,7 +78,7 @@ function antigravityI18nBootstrap(
     '新建', '无', '关闭思考', '请求审核', '全自动', '极速', '自动', '下一步', '上一步',
     '全机', '独立窗口', '读取操作', '返回', '视图', '原始文本', '已读取', '完成',
     '打开', '运行中', '全局', '必填', '恢复', '正在处理', '关闭', '显示', '取消录制',
-    '置顶此会话', '取消置顶此会话'
+    '置顶此会话', '取消置顶此会话', '跟随系统：'
   ]);
   const ORIG_TEXT = typeof WeakMap === 'function' ? new WeakMap() : null;
   const ORIG_ATTRS = typeof WeakMap === 'function' ? new WeakMap() : null;
@@ -385,6 +385,11 @@ function antigravityI18nBootstrap(
     isSideQuestionOriginShowContext,
     isVoiceCancelRecordingContext,
     isPinConversationOnlyContext,
+    isSnoozeTomorrowTimeContext,
+    isContextUsageFreeContext,
+    isLiveTurnSpeakerContext,
+    isComputerConfirmationCardContext,
+    isSnoozeNowBadgeContext,
     getSettingsPageSubtitleContainer,
     isAutoMtEligibleContext
   } = CONTEXT_RULES_FACTORY();
@@ -488,12 +493,18 @@ function antigravityI18nBootstrap(
           return leadWs + translateClockTime(norm) + trailWs;
         }
       }
+      if (/^\d{1,2}:\d{2}\s*(?:AM|PM)$/i.test(norm) && isSnoozeTomorrowTimeContext(contextEl)) {
+        return leadWs + translateClockTime(norm) + trailWs;
+      }
     }
 
-    // 自动化列表窄屏标签："Next" -> "下次"，"Last" -> "上次"
-    if ((normLower === 'next' || norm === '下一步' || normLower === 'last') && isAutomationListRowContext(contextEl)) {
+    // 自动化列表窄屏标签："Next" -> "下次"，"Last" -> "上次"，"builtin" -> "内置"
+    if ((normLower === 'next' || norm === '下一步' || normLower === 'last' || normLower === 'builtin') && isAutomationListRowContext(contextEl)) {
       if (normLower === 'next' || norm === '下一步') {
         return leadWs + '下次' + trailWs;
+      }
+      if (normLower === 'builtin') {
+        return leadWs + '内置' + trailWs;
       }
       return leadWs + '上次' + trailWs;
     }
@@ -623,6 +634,24 @@ function antigravityI18nBootstrap(
     }
     if ((normLower === 'unpin this conversation' || norm === '取消置顶此会话') && isPinConversationOnlyContext(contextEl)) {
       return leadWs + '仅取消置顶此会话' + trailWs;
+    }
+
+    // 19. 高歧义单字安全限定消歧（上下文用量 Free、实时语音说话人 You、电脑操控确认卡 Control/In、延后徽章/Swarm Now、Swarm system:）
+    if (norm === 'Free' && isContextUsageFreeContext(contextEl)) {
+      return leadWs + '剩余可用' + trailWs;
+    }
+    if (norm === 'You' && isLiveTurnSpeakerContext(contextEl)) {
+      return leadWs + '你' + trailWs;
+    }
+    if ((norm === 'Control' || norm === 'In') && isComputerConfirmationCardContext(contextEl)) {
+      return leadWs + (norm === 'Control' ? '控件' : '所在位置') + trailWs;
+    }
+    if (norm === 'Now') {
+      if (isSnoozeNowBadgeContext(contextEl)) return leadWs + '现在' + trailWs;
+      if (isSwarmContext(contextEl)) return leadWs + '当前' + trailWs;
+    }
+    if ((normLower === 'system:' || norm === '跟随系统：') && isSwarmContext(contextEl)) {
+      return leadWs + '系统：' + trailWs;
     }
 
     return null;
