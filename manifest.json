@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "packVersion": "2026.12.20.142101",
+  "builtAt": "2026-12-20T14:21:01.612Z",
+  "engineVersion": "1.2.0",
+  "minEngineVersion": "0.3.0",
+  "packFile": "dict-pack.json",
+  "sha256": "4a9dd80edb3c749629cc8baf073e662f90429969dacbd583283f775e24fef01e",
+  "dictCount": 11841,
+  "attrCount": 736,
+  "ruleCount": 195,
+  "releaseUrl": "https://github.com/downey37/antigravity-zh-cn/releases/latest",
+  "notes": "chore(i18n): 清理 5 条内置冗余 OTA 规则并支持数据驱动回归用例"
+}
