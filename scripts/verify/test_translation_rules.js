@@ -2201,6 +2201,99 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   assert.strictEqual(swarmV242Api.translateString('system:'), '系统：');
   assert.strictEqual(swarmV242Api.translateString('跟随系统：'), '系统：');
 
+  // 7.5 Plugin Marketplace Detail Overview (README + inline templates), Skills, Agents, Rules & Suggested Prompts
+  const pluginDetailCases = [
+    [
+      'Search current public developer documentation for libraries, frameworks, SDKs, and APIs, and get relevant excerpts with source links.',
+      '搜索库、框架、SDK 和 API 的最新公开开发者文档，并获取带有来源链接的相关摘录。'
+    ],
+    [
+      'Show me a false-color image of AlphaEarth embeddings over Rondônia, Brazil from 2019 to 2025 so I can explore changes in forest cover over time.',
+      '为我展示 2019 至 2025 年巴西朗多尼亚州（Rondônia）AlphaEarth 嵌入向量的假彩色图像，以便探索森林覆盖随时间的变化。'
+    ],
+    [
+      "Read, create, and manage Google Calendar events. Use when the user shares a calendar.google.com URL, asks what is on their schedule, wants an event found, created, updated, deleted, or moved, wants to RSVP, wants free/busy or scheduling conflicts checked before proposing a time, wants focus time or an out-of-office block created, wants an event quick-added from a phrase or imported from an ICS file, or wants to know where someone is working from and which timezone they are in. Don't use for Gmail, Chat, or Tasks.",
+      '读取、创建和管理 Google Calendar 日程事件。适用于以下场景：用户分享了 calendar.google.com 链接、询问日程安排、需要查找、创建、更新、删除或移动日程、回复活动邀请（RSVP）、在提议时间前检查忙闲状态或日程冲突、创建专注时间或外出时段、通过短语快速添加日程或从 ICS 文件导入日程，或查询某人的办公地点与所在时区。请勿用于 Gmail、Chat 或 Tasks。'
+    ],
+    [
+      'MANDATORY specialist subagent for Cloud Firestore Security Rules (firestore.rules). Whenever your task requires creating, authoring, or modifying Firestore Security Rules (firestore.rules), you MUST delegate rules authoring to this subagent rather than writing firestore.rules directly in the main agent.',
+      'Cloud Firestore 安全规则（firestore.rules）的强制专用子智能体。每当任务需要创建、编写或修改 Firestore 安全规则（firestore.rules）时，必须将规则编写工作委派给此子智能体，而不得在主智能体中直接编写 firestore.rules。'
+    ],
+    [
+      'Enable FIREBASE_TOKEN and GOOGLE_APPLICATION_CREDENTIALS non-interactive auth and skip interactive setup or restart steps on headless remote hosts.',
+      '在无界面远程主机上启用 FIREBASE_TOKEN 和 GOOGLE_APPLICATION_CREDENTIALS 非交互式认证，并跳过交互式配置或重启步骤。'
+    ],
+    [
+      'Run your Google Calendar. Find a time that works for everyone, send invites, block focus time, and get briefed on your day with any conflicts flagged.',
+      '轻松打理您的 Google Calendar。寻找适合所有人的会议时间、发送邀请、预留专注时间，并获取每日日程简报及冲突提醒。'
+    ]
+  ];
+  for (const [en, zh] of pluginDetailCases) {
+    assert.strictEqual(api.translateString(en), zh, `Plugin marketplace detail translation mismatch for: ${en.slice(0, 80)}`);
+  }
+
+  // Plugin Skill VZ row: /skill-name stays untouched while description text & title tooltip translate
+  const skillDescEn = pluginDetailCases[2][0];
+  const skillDescZh = pluginDetailCases[2][1];
+  const skillTitleText = makeTextNode('/gcalendar');
+  const skillDescText = makeTextNode(skillDescEn);
+  const skillDescSpan = makeEl({
+    tag: 'SPAN',
+    cls: 'text-muted-foreground truncate',
+    attrs: { title: skillDescEn },
+    children: [skillDescText]
+  });
+  const skillRowBtn = makeEl({
+    tag: 'BUTTON',
+    children: [
+      makeEl({
+        tag: 'DIV',
+        children: [
+          makeEl({ tag: 'SPAN', testid: 'doc-row-title', children: [skillTitleText] }),
+          skillDescSpan
+        ]
+      })
+    ]
+  });
+  api.translateNode(skillRowBtn);
+  assert.strictEqual(skillTitleText.nodeValue, '/gcalendar', 'Skill slash-command title must stay verbatim');
+  assert.strictEqual(skillDescText.nodeValue, skillDescZh, 'Skill row description text must translate');
+  assert.strictEqual(skillDescSpan.getAttribute('title'), skillDescZh, 'Skill row title tooltip must translate');
+
+  // Plugin Modal Overview README (#plugin-detail-tabpanel without data-testid="plugin-detail") inline template translation
+  const androidStrongText = makeTextNode('Android CLI');
+  const androidTailText = makeTextNode(
+    ' is the official command-line interface that standardizes core Android development competencies for agent-first workflows. It gives coding agents and developers an entry point to the official tools, skills, and documentation needed to build for Android efficiently.'
+  );
+  const androidP = makeEl({
+    tag: 'P',
+    children: [
+      makeEl({ tag: 'STRONG', children: [androidStrongText] }),
+      androidTailText
+    ]
+  });
+  const modalOverviewPanel = makeEl({
+    tag: 'DIV',
+    attrs: { id: 'plugin-detail-tabpanel', role: 'tabpanel' },
+    children: [
+      makeEl({
+        tag: 'DIV',
+        attrs: { 'data-markdown-root': '' },
+        children: [androidP]
+      })
+    ]
+  });
+  api.translateNode(modalOverviewPanel);
+  assert.strictEqual(androidStrongText.nodeValue, 'Android CLI');
+  assert.strictEqual(
+    androidTailText.nodeValue,
+    ' 是面向智能体优先工作流的官方命令行工具，用于标准化 Android 核心开发能力。它为编程智能体和开发者提供了统一入口，便于高效调用构建 Android 应用所需的官方工具、技能与文档。'
+  );
+
+  // Guard: UI icon ligatures must never be hijacked by plugin dictionary entries
+  assert.strictEqual(api.translateString('check'), 'check');
+  assert.strictEqual(api.translateString('key'), 'key');
+
   const zhStart = performance.now();
   for (let i = 0; i < 1000; i++) {
     assert.strictEqual(api.translateString('这是一段不需要翻译的纯中文内容'), '这是一段不需要翻译的纯中文内容');

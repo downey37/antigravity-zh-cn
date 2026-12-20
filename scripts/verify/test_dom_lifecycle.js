@@ -795,6 +795,150 @@ function runDomLifecycleVerification(i18nCode) {
   assert.strictEqual(classicFirstItem.getAttribute('data-antigravity-i18n-update-badge'), null);
   assert.strictEqual(injectedBtns[0].getAttribute('data-antigravity-i18n-update-badge'), null);
 
+  // 16. Plugin Detail Modal (#plugin-detail-tabpanel without data-testid="plugin-detail") Overview Markdown + inline templates + EN/ZH toggle + negative guards
+  const pluginModal = new DomElement('DIV');
+  pluginModal.setAttribute('role', 'dialog');
+  const tabPanel = new DomElement('DIV');
+  tabPanel.setAttribute('id', 'plugin-detail-tabpanel');
+  tabPanel.setAttribute('role', 'tabpanel');
+  const mdSection = new DomElement('SECTION');
+  const pluginMdRoot = new DomElement('DIV');
+  pluginMdRoot.setAttribute('data-markdown-root', '');
+  mdSection.appendChild(pluginMdRoot);
+  tabPanel.appendChild(mdSection);
+  pluginModal.appendChild(tabPanel);
+  rootDiv.appendChild(pluginModal);
+
+  assert.strictEqual(
+    sandbox.window.__antigravityApplyOtaPack({
+      schemaVersion: 1,
+      packVersion: '2026.12.20.090001',
+      builtAt: '2026-12-20T09:00:01.000Z',
+      dictionary: {
+        'Plugin overview plain summary.': '插件概览纯文本简介。',
+        'Configure {{c0}} with key {{c1}}.': '在 {{c0}} 中配置键 {{c1}}。',
+        'See the official {{0}}Developer Guide{{/0}} for details.': '详情请参阅官方{{0}}开发者指南{{/0}}。',
+        '{{0}}styling-guide{{/0}}: Style components safely.': '{{0}}styling-guide{{/0}}：安全地编写组件样式。',
+        'Bold overview callout.': '粗体概览提示。'
+      },
+      attrDict: {},
+      preserveList: ['Antigravity'],
+      rules: []
+    }),
+    true
+  );
+
+  // 16a. Plain paragraph inside modal overview markdown
+  const pPlain = new DomElement('P');
+  const tPlain = makeText('Plugin overview plain summary.');
+  pPlain.appendChild(tPlain);
+  pluginMdRoot.appendChild(pPlain);
+  assert.strictEqual(tPlain.nodeValue, '插件概览纯文本简介。', 'Plain paragraph in plugin modal overview must translate');
+
+  // 16b. Paragraph with inline <code> elements (must preserve <code> untouched!)
+  const pCode = new DomElement('P');
+  const tCode0 = makeText('Configure ');
+  const elCode0 = new DomElement('CODE');
+  elCode0.appendChild(makeText('mcp_config.json'));
+  const tCode1 = makeText(' with key ');
+  const elCode1 = new DomElement('CODE');
+  elCode1.appendChild(makeText('"home"'));
+  const tCode2 = makeText('.');
+  pCode.appendChild(tCode0);
+  pCode.appendChild(elCode0);
+  pCode.appendChild(tCode1);
+  pCode.appendChild(elCode1);
+  pCode.appendChild(tCode2);
+  pluginMdRoot.appendChild(pCode);
+  assert.strictEqual(pCode.textContent, '在 mcp_config.json 中配置键 "home"。', 'Inline <code> template in plugin overview must translate while preserving code');
+  assert.strictEqual(elCode0.textContent, 'mcp_config.json');
+  assert.strictEqual(elCode1.textContent, '"home"');
+
+  // 16c. External link rendered with l7b whitespace-nowrap tail + aria-hidden icon + data-find-ignore sr-only
+  const pLink = new DomElement('P');
+  const tL0 = makeText('See the official ');
+  const aLink = new DomElement('A');
+  aLink.setAttribute('href', 'https://example.com');
+  const tL1a = makeText('Developer ');
+  const nowrapSpan = new DomElement('SPAN');
+  nowrapSpan.className = 'whitespace-nowrap';
+  const tL1b = makeText('Guide');
+  const iconWrap = new DomElement('SPAN');
+  iconWrap.setAttribute('aria-hidden', 'true');
+  iconWrap.appendChild(makeText('open_in_new'));
+  nowrapSpan.appendChild(tL1b);
+  nowrapSpan.appendChild(iconWrap);
+  const srOnlySpan = new DomElement('SPAN');
+  srOnlySpan.className = 'sr-only select-none';
+  srOnlySpan.setAttribute('data-find-ignore', 'true');
+  srOnlySpan.appendChild(makeText(' (opens in external browser)'));
+  aLink.appendChild(tL1a);
+  aLink.appendChild(nowrapSpan);
+  aLink.appendChild(srOnlySpan);
+  const tL2 = makeText(' for details.');
+  pLink.appendChild(tL0);
+  pLink.appendChild(aLink);
+  pLink.appendChild(tL2);
+  pluginMdRoot.appendChild(pLink);
+  assert.strictEqual(tL0.nodeValue, '详情请参阅官方');
+  assert.strictEqual(tL1a.nodeValue + tL1b.nodeValue, '开发者指南');
+  assert.strictEqual(tL1b.nodeValue, '南', 'l7b whitespace-nowrap span must retain trailing character next to external link icon');
+  assert.strictEqual(iconWrap.textContent, 'open_in_new', 'aria-hidden icon text must remain untouched');
+  assert.strictEqual(tL2.nodeValue, '。');
+
+  // 16d. Nested <strong><a>slug</a></strong> inside <li> with nested <ul> sublist
+  const liNested = new DomElement('LI');
+  const strongWrap = new DomElement('STRONG');
+  const nestedA = new DomElement('A');
+  const nestedAText = makeText('styling-guide');
+  nestedA.appendChild(nestedAText);
+  strongWrap.appendChild(nestedA);
+  const liDescText = makeText(': Style components safely.');
+  const subUl = new DomElement('UL');
+  const subLi = new DomElement('LI');
+  const subLiText = makeText('Plugin overview plain summary.');
+  subLi.appendChild(subLiText);
+  subUl.appendChild(subLi);
+  liNested.appendChild(strongWrap);
+  liNested.appendChild(liDescText);
+  liNested.appendChild(subUl);
+  pluginMdRoot.appendChild(liNested);
+  assert.strictEqual(nestedAText.nodeValue, 'styling-guide');
+  assert.strictEqual(liDescText.nodeValue, '：安全地编写组件样式。');
+  assert.strictEqual(subLiText.nodeValue, '插件概览纯文本简介。', 'Nested <ul> inside template-translated <li> must still be translated');
+
+  // 16e. Whole-block <strong> paragraph unwraps to plain dictionary match
+  const pBoldOnly = new DomElement('P');
+  const boldOnlyEl = new DomElement('STRONG');
+  const boldOnlyText = makeText('Bold overview callout.');
+  boldOnlyEl.appendChild(boldOnlyText);
+  pBoldOnly.appendChild(boldOnlyEl);
+  pluginMdRoot.appendChild(pBoldOnly);
+  assert.strictEqual(boldOnlyText.nodeValue, '粗体概览提示。');
+
+  // 16f. EN/ZH toggle must restore EVERY template-translated TextNode cleanly and re-translate on re-enable
+  sandbox.window.__antigravitySetI18nEnabled(false);
+  assert.strictEqual(tPlain.nodeValue, 'Plugin overview plain summary.');
+  assert.strictEqual(pCode.textContent, 'Configure mcp_config.json with key "home".');
+  assert.strictEqual(tL0.nodeValue, 'See the official ');
+  assert.strictEqual(tL1a.nodeValue, 'Developer ');
+  assert.strictEqual(tL1b.nodeValue, 'Guide');
+  assert.strictEqual(tL2.nodeValue, ' for details.');
+  assert.strictEqual(liDescText.nodeValue, ': Style components safely.');
+  sandbox.window.__antigravitySetI18nEnabled(true);
+  assert.strictEqual(pCode.textContent, '在 mcp_config.json 中配置键 "home"。');
+  assert.strictEqual(tL0.nodeValue + tL1a.nodeValue + tL1b.nodeValue + tL2.nodeValue, '详情请参阅官方开发者指南。');
+
+  // 16g. Negative guard: ordinary chat [data-markdown-root] outside plugin detail must remain untouched
+  const chatMdRoot = new DomElement('DIV');
+  chatMdRoot.setAttribute('data-markdown-root', '');
+  const chatP = new DomElement('P');
+  const chatPText = makeText('Plugin overview plain summary.');
+  chatP.appendChild(chatPText);
+  chatMdRoot.appendChild(chatP);
+  rootDiv.appendChild(chatMdRoot);
+  assert.strictEqual(chatPText.nodeValue, 'Plugin overview plain summary.', 'Ordinary chat markdown root must NOT be translated');
+
   // Remote window without checkForUpdates must never show an unactionable update badge
   const { DomNode: DNR, DomElement: DER, makeText: MTR } = createMockDomEnv();
   const hRemote = new DER('HTML');

@@ -204,6 +204,11 @@ function createContextRules() {
     return false;
   }
 
+  function isPluginDetailMarkdownContext(el) {
+    if (!el || !el.closest) return false;
+    return Boolean(el.closest('[id="plugin-detail-tabpanel"], [data-testid="plugin-detail"]'));
+  }
+
   function shouldIgnoreTextParent(parentEl) {
     if (!parentEl || shouldIgnoreElement(parentEl)) return true;
     if (parentEl.closest) {
@@ -215,7 +220,7 @@ function createContextRules() {
         return true;
       }
       const mdRoot = parentEl.closest('[data-markdown-root], .msg-body.md');
-      if (mdRoot && !parentEl.closest(MARKDOWN_INTERACTIVE_SELECTOR)) {
+      if (mdRoot && !parentEl.closest(MARKDOWN_INTERACTIVE_SELECTOR) && !isPluginDetailMarkdownContext(parentEl)) {
         return true;
       }
     }
@@ -237,7 +242,7 @@ function createContextRules() {
         }
       }
       const mdRoot = el.closest('[data-markdown-root], .msg-body.md');
-      if (mdRoot && !el.closest(MARKDOWN_INTERACTIVE_SELECTOR)) {
+      if (mdRoot && !el.closest(MARKDOWN_INTERACTIVE_SELECTOR) && !isPluginDetailMarkdownContext(el)) {
         return true;
       }
     }
@@ -802,7 +807,8 @@ function createContextRules() {
     isComputerConfirmationCardContext,
     isSnoozeNowBadgeContext,
     getSettingsPageSubtitleContainer,
-    isAutoMtEligibleContext
+    isAutoMtEligibleContext,
+    isPluginDetailMarkdownContext
   };
 }
 

@@ -391,7 +391,8 @@ function antigravityI18nBootstrap(
     isComputerConfirmationCardContext,
     isSnoozeNowBadgeContext,
     getSettingsPageSubtitleContainer,
-    isAutoMtEligibleContext
+    isAutoMtEligibleContext,
+    isPluginDetailMarkdownContext
   } = CONTEXT_RULES_FACTORY();
 
   const TARGET_ATTRS = [
@@ -1288,6 +1289,266 @@ function antigravityI18nBootstrap(
     }
   }
 
+  const PLUGIN_MD_BLOCK_TAGS = new Set([
+    'P', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'TD', 'TH', 'BLOCKQUOTE', 'SUMMARY'
+  ]);
+  const PLUGIN_MD_NESTED_BLOCK_TAGS = new Set([
+    'P', 'UL', 'OL', 'DIV', 'TABLE', 'THEAD', 'TBODY', 'TR', 'PRE', 'BLOCKQUOTE',
+    'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HR', 'DETAILS', 'SECTION', 'ARTICLE'
+  ]);
+  const PLUGIN_MD_OPAQUE_TAGS = new Set(['CODE', 'KBD', 'SAMP', 'VAR']);
+  const PLUGIN_MD_SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'SVG', 'IMG', 'WBR', 'INPUT', 'BUTTON', 'SOURCE', 'PICTURE']);
+  const PLUGIN_MD_SEMANTIC_INLINE_TAGS = new Set(['A', 'STRONG', 'B', 'EM', 'I', 'DEL', 'S']);
+
+  function isHiddenPluginMdChild(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (PLUGIN_MD_SKIP_TAGS.has(el.nodeName)) return true;
+    if (typeof el.getAttribute === 'function') {
+      if (el.getAttribute('aria-hidden') === 'true') return true;
+      if (el.getAttribute('data-find-ignore') === 'true') return true;
+    }
+    const cn = typeof el.className === 'string' ? el.className : '';
+    if (cn && (cn === 'sr-only' || cn.split(/\s+/).includes('sr-only'))) return true;
+    return false;
+  }
+
+  function getOrigNodeValue(textNode) {
+    const cur = textNode.nodeValue || '';
+    const prev = ORIG_TEXT ? ORIG_TEXT.get(textNode) : null;
+    if (prev && cur === prev.translated) return prev.orig;
+    return cur;
+  }
+
+  function applyTemplateTextNode(node, nextVal) {
+    const currentVal = node.nodeValue || '';
+    if (ORIG_TEXT) {
+      const prev = ORIG_TEXT.get(node);
+      const trueOrig = prev && currentVal === prev.translated ? prev.orig : currentVal;
+      ORIG_TEXT.set(node, {
+        orig: trueOrig,
+        translated: nextVal,
+        gen: dictGeneration,
+        fromSplit: true,
+        fromAutoMt: false
+      });
+    }
+    if (currentVal !== nextVal) {
+      node.nodeValue = nextVal;
+    }
+  }
+
+  function writePluginMdRunText(nodes, nextText) {
+    if (!nodes || nodes.length === 0) return;
+    if (nodes.length === 1) {
+      applyTemplateTextNode(nodes[0], nextText);
+      return;
+    }
+    const lastNode = nodes[nodes.length - 1];
+    const lastParent = lastNode.parentElement || lastNode.parentNode;
+    const isNowrapTail = Boolean(
+      lastParent &&
+      lastParent.nodeType === 1 &&
+      typeof lastParent.className === 'string' &&
+      lastParent.className.includes('whitespace-nowrap')
+    );
+    if (isNowrapTail && nextText.length >= 2) {
+      const chars = Array.from(nextText);
+      const tailChar = chars.pop();
+      applyTemplateTextNode(nodes[0], chars.join(''));
+      for (let i = 1; i < nodes.length - 1; i++) {
+        applyTemplateTextNode(nodes[i], '');
+      }
+      applyTemplateTextNode(lastNode, tailChar);
+    } else {
+      applyTemplateTextNode(nodes[0], nextText);
+      for (let i = 1; i < nodes.length; i++) {
+        applyTemplateTextNode(nodes[i], '');
+      }
+    }
+  }
+
+  function collectPluginMdAst(container) {
+    const out = [];
+    for (let child = container.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType === 3) {
+        const val = getOrigNodeValue(child);
+        if (val) out.push({ type: 'text', value: val, nodes: [child] });
+      } else if (child.nodeType === 1) {
+        const tag = child.nodeName;
+        if (PLUGIN_MD_NESTED_BLOCK_TAGS.has(tag)) continue;
+        if (isHiddenPluginMdChild(child)) continue;
+        if (tag === 'BR') {
+          out.push({ type: 'text', value: ' ', nodes: [] });
+          continue;
+        }
+        if (PLUGIN_MD_OPAQUE_TAGS.has(tag)) {
+          out.push({ type: 'code' });
+          continue;
+        }
+        const sub = collectPluginMdAst(child);
+        if (sub.length === 0) continue;
+        if (PLUGIN_MD_SEMANTIC_INLINE_TAGS.has(tag)) {
+          out.push({ type: 'inline', children: sub });
+        } else {
+          for (let i = 0; i < sub.length; i++) out.push(sub[i]);
+        }
+      }
+    }
+    return out;
+  }
+
+  function cleanPluginMdAst(list) {
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+      const n = list[i];
+      if (n.type === 'text') {
+        if (!n.value) continue;
+        if (out.length > 0 && out[out.length - 1].type === 'text') {
+          out[out.length - 1].value += n.value;
+          for (let k = 0; k < n.nodes.length; k++) out[out.length - 1].nodes.push(n.nodes[k]);
+        } else {
+          out.push({ type: 'text', value: n.value, nodes: n.nodes.slice() });
+        }
+      } else if (n.type === 'code') {
+        out.push({ type: 'code' });
+      } else if (n.type === 'inline') {
+        const ch = cleanPluginMdAst(n.children || []);
+        if (ch.length === 0) continue;
+        const hasNonWsText = ch.some((c) => c.type === 'text' && c.value.trim().length > 0);
+        const hasNestedInline = ch.some((c) => c.type === 'inline');
+        if (!hasNonWsText && !hasNestedInline) {
+          for (let j = 0; j < ch.length; j++) {
+            const c = ch[j];
+            if (c.type === 'text' && out.length > 0 && out[out.length - 1].type === 'text') {
+              out[out.length - 1].value += c.value;
+              for (let k = 0; k < c.nodes.length; k++) out[out.length - 1].nodes.push(c.nodes[k]);
+            } else {
+              out.push(c);
+            }
+          }
+          continue;
+        }
+        if (ch.length === 1 && ch[0].type === 'inline') {
+          out.push(ch[0]);
+          continue;
+        }
+        out.push({ type: 'inline', children: ch });
+      }
+    }
+    return out;
+  }
+
+  function translatePluginMarkdownBlock(blockEl) {
+    if (!blockEl || !blockEl.firstChild) return false;
+    let ast = cleanPluginMdAst(collectPluginMdAst(blockEl));
+    while (ast.length > 0 && ast[0].type === 'text' && !ast[0].value.trim()) ast.shift();
+    while (ast.length > 0 && ast[ast.length - 1].type === 'text' && !ast[ast.length - 1].value.trim()) ast.pop();
+    if (ast.length === 0) return false;
+
+    while (ast.length === 1 && ast[0].type === 'inline') {
+      ast = ast[0].children;
+    }
+
+    if (ast.length === 1 && ast[0].type === 'text') {
+      const run = ast[0];
+      if (run.nodes.length === 0) return false;
+      const wsM = run.value.match(/^(\s*)([\s\S]*?)(\s*)$/);
+      const leadWs = wsM ? wsM[1] : '';
+      const trimmed = wsM ? wsM[2] : run.value.trim();
+      const trailWs = wsM ? wsM[3] : '';
+      const norm = normalizeKey(trimmed);
+      if (!norm || !/[A-Za-z]/.test(norm) || PRESERVE_SET.has(trimmed) || PRESERVE_SET.has(norm)) return false;
+      const hit = lookupExact(trimmed, norm);
+      if (!hit) return false;
+      writePluginMdRunText(run.nodes, leadWs + hit + trailWs);
+      return true;
+    }
+
+    let codeIdx = 0;
+    let spanIdx = 0;
+    const markers = [];
+    const gapSlots = [[]];
+    let rawOut = '';
+    let hasAlpha = false;
+
+    function emit(list) {
+      for (let i = 0; i < list.length; i++) {
+        const n = list[i];
+        if (n.type === 'text') {
+          const norm = n.value
+            .replace(/[\u2018\u2019]/g, "'")
+            .replace(/[\u201C\u201D]/g, '"')
+            .replace(/\u2026/g, '...')
+            .replace(/[\u00A0\u2007\u202F]/g, ' ')
+            .replace(/\s+/g, ' ');
+          if (/[A-Za-z]/.test(norm)) hasAlpha = true;
+          rawOut += norm;
+          const curSlot = gapSlots[gapSlots.length - 1];
+          for (let k = 0; k < n.nodes.length; k++) curSlot.push(n.nodes[k]);
+        } else if (n.type === 'code') {
+          const mk = `{{c${codeIdx++}}}`;
+          markers.push(mk);
+          rawOut += mk;
+          gapSlots.push([]);
+        } else if (n.type === 'inline') {
+          const id = spanIdx++;
+          const openMk = `{{${id}}}`;
+          const closeMk = `{{/${id}}}`;
+          markers.push(openMk);
+          rawOut += openMk;
+          gapSlots.push([]);
+          emit(n.children);
+          markers.push(closeMk);
+          rawOut += closeMk;
+          gapSlots.push([]);
+        }
+      }
+    }
+
+    emit(ast);
+    const key = rawOut.trim();
+    if (!key || !hasAlpha || markers.length === 0) return false;
+    const hit = lookupExact(key, key);
+    if (!hit) return false;
+
+    let rest = hit;
+    const zhParts = [];
+    for (let i = 0; i < markers.length; i++) {
+      const mk = markers[i];
+      const idx = rest.indexOf(mk);
+      if (idx === -1) return false;
+      zhParts.push(rest.slice(0, idx));
+      rest = rest.slice(idx + mk.length);
+    }
+    zhParts.push(rest);
+
+    for (let i = 0; i < zhParts.length; i++) {
+      if (zhParts[i] && gapSlots[i].length === 0) return false;
+    }
+
+    const firstSlotNodes = gapSlots[0];
+    const lastSlotNodes = gapSlots[gapSlots.length - 1];
+    let outerLeadWs = '';
+    let outerTrailWs = '';
+    if (firstSlotNodes.length > 0) {
+      const m = getOrigNodeValue(firstSlotNodes[0]).match(/^(\s*)/);
+      if (m) outerLeadWs = m[1];
+    }
+    if (lastSlotNodes.length > 0) {
+      const m = getOrigNodeValue(lastSlotNodes[lastSlotNodes.length - 1]).match(/(\s*)$/);
+      if (m) outerTrailWs = m[1];
+    }
+
+    for (let i = 0; i < zhParts.length; i++) {
+      if (gapSlots[i].length === 0) continue;
+      let val = zhParts[i];
+      if (i === 0 && outerLeadWs) val = outerLeadWs + val;
+      if (i === zhParts.length - 1 && outerTrailWs) val = val + outerTrailWs;
+      writePluginMdRunText(gapSlots[i], val);
+    }
+    return true;
+  }
+
   function translateNode(node) {
     if (!node) return;
 
@@ -1399,6 +1660,15 @@ function antigravityI18nBootstrap(
           }
         }
         return;
+      }
+
+      if (
+        PLUGIN_MD_BLOCK_TAGS.has(node.nodeName) &&
+        node.closest &&
+        node.closest('[data-markdown-root]') &&
+        isPluginDetailMarkdownContext(node)
+      ) {
+        translatePluginMarkdownBlock(node);
       }
 
       if (node.shadowRoot) {
