@@ -939,6 +939,37 @@ function runDomLifecycleVerification(i18nCode) {
   rootDiv.appendChild(chatMdRoot);
   assert.strictEqual(chatPText.nodeValue, 'Plugin overview plain summary.', 'Ordinary chat markdown root must NOT be translated');
 
+  // 16h. Built-in Skill Detail Modal (data-testid="doc-row-modal") Markdown + inline template + EN/ZH toggle restore
+  const docModal = new DomElement('DIV');
+  docModal.setAttribute('data-testid', 'doc-row-modal');
+  const docMdRoot = new DomElement('DIV');
+  docMdRoot.setAttribute('data-markdown-root', '');
+  const docP = new DomElement('P');
+  const docT0 = makeText('Configure ');
+  const docCode0 = new DomElement('CODE');
+  const docCodeText0 = makeText('mcp_config.json');
+  docCode0.appendChild(docCodeText0);
+  const docT1 = makeText(' with key ');
+  const docCode1 = new DomElement('CODE');
+  const docCodeText1 = makeText('"home"');
+  docCode1.appendChild(docCodeText1);
+  const docT2 = makeText('.');
+  docP.appendChild(docT0);
+  docP.appendChild(docCode0);
+  docP.appendChild(docT1);
+  docP.appendChild(docCode1);
+  docP.appendChild(docT2);
+  docMdRoot.appendChild(docP);
+  docModal.appendChild(docMdRoot);
+  rootDiv.appendChild(docModal);
+  assert.strictEqual(docP.textContent, '在 mcp_config.json 中配置键 "home"。', 'doc-row-modal [data-markdown-root] must translate inline templates');
+  assert.strictEqual(docCodeText0.nodeValue, 'mcp_config.json', 'Inline <code> inside doc-row-modal must stay verbatim');
+  assert.strictEqual(docCodeText1.nodeValue, '"home"', 'Second inline <code> inside doc-row-modal must stay verbatim');
+  sandbox.window.__antigravitySetI18nEnabled(false);
+  assert.strictEqual(docP.textContent, 'Configure mcp_config.json with key "home".', 'Disabling i18n must restore doc-row-modal Markdown losslessly');
+  sandbox.window.__antigravitySetI18nEnabled(true);
+  assert.strictEqual(docP.textContent, '在 mcp_config.json 中配置键 "home"。', 'Re-enabling i18n must re-translate doc-row-modal Markdown');
+
   // Remote window without checkForUpdates must never show an unactionable update badge
   const { DomNode: DNR, DomElement: DER, makeText: MTR } = createMockDomEnv();
   const hRemote = new DER('HTML');

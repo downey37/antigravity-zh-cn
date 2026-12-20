@@ -2585,7 +2585,15 @@ function createDynamicRules(helpers) {
     [/^Everyone in #([A-Za-z0-9_-]+)$/i, '#$1 中的所有成员'],
     [/^#([A-Za-z0-9_-]+)\s+is archived:\s*this addresses nobody$/i, '#$1 已归档：此消息不会送达任何成员'],
     [/^GIF ready\s*\((\d+)\s+frames?,\s*([^)]+)\)\s*[—–-]\s*right-click image to save\.$/i, 'GIF 已就绪（$1 帧，$2）— 右键图片即可保存。'],
-    [/^(\d+)\s+frames?\s*\u00b7\s*(.+)$/i, '$1 帧 · $2']
+    [/^(\d+)\s+frames?\s*\u00b7\s*(.+)$/i, '$1 帧 · $2'],
+    [/^UI Plugin\s+(\d+)$/i, 'UI 插件 $1'],
+    [/^Automation\s+(\d+)$/i, '自动化 $1'],
+    [/^Opening\s+([A-Za-z0-9_.-]+)'s conversation needs the app\.$/i, '打开 $1 的会话需要在应用内操作。'],
+    [/^([A-Za-z0-9_.-]+)\s+runs on\s+(.+?);\s*open it there\.$/i, (_, name, host) => `${name} 运行在${host.toLowerCase() === 'another machine' ? '另一台设备' : ` ${host} `}上；请在该设备中打开。`],
+    [/^Exported\s+(.+?\.gif)\s*\((\d+)\s+frames?,\s*([^)]+)\)$/i, '已导出 $1（$2 帧，$3）'],
+    [/^Download\s+(.+?\.gif)$/i, '下载 $1'],
+    [/^Exporting\s+(.+?\.gif)(?:\.\.\.|…)$/i, '正在导出 $1…'],
+    [/^Rendering\s+(.+?\.gif)(?:\.\.\.|…)$/i, '正在渲染 $1…']
   ];
 
   return {

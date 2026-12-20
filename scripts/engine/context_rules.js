@@ -206,7 +206,7 @@ function createContextRules() {
 
   function isPluginDetailMarkdownContext(el) {
     if (!el || !el.closest) return false;
-    return Boolean(el.closest('[id="plugin-detail-tabpanel"], [data-testid="plugin-detail"]'));
+    return Boolean(el.closest('[id="plugin-detail-tabpanel"], [data-testid="plugin-detail"], [data-testid="doc-row-modal"]'));
   }
 
   function shouldIgnoreTextParent(parentEl) {
@@ -734,6 +734,11 @@ function createContextRules() {
     return Boolean(contextEl.closest('[data-testid="conversation-snooze-badge"]'));
   }
 
+  function isSidecarBuiltinBadgeContext(contextEl) {
+    if (!contextEl || !contextEl.closest) return false;
+    return Boolean(contextEl.closest('[data-testid="sidecar-row"]'));
+  }
+
   function getSettingsPageSubtitleContainer(contextEl) {
     let cur = contextEl;
     while (cur && cur.nodeType === 1) {
@@ -806,6 +811,7 @@ function createContextRules() {
     isLiveTurnSpeakerContext,
     isComputerConfirmationCardContext,
     isSnoozeNowBadgeContext,
+    isSidecarBuiltinBadgeContext,
     getSettingsPageSubtitleContainer,
     isAutoMtEligibleContext,
     isPluginDetailMarkdownContext

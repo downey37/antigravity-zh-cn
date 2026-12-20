@@ -2293,6 +2293,90 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   // Guard: UI icon ligatures must never be hijacked by plugin dictionary entries
   assert.strictEqual(api.translateString('check'), 'check');
   assert.strictEqual(api.translateString('key'), 'key');
+  assert.strictEqual(api.translateString('loop'), 'loop');
+
+  // Official built-in skills, built-in Swarm plugin, built-in slash commands, sidecar builtin badge & doc-row-modal Markdown
+  const builtinCases = [
+    ['Swarm Plugin', 'Swarm 插件'],
+    [
+      "Live view of the native swarm board, roster and @mention graph for the current conversation's swarm.",
+      '实时查看当前对话中原生 Swarm 的消息板、成员名单与 @提及关系图。'
+    ],
+    ['Invoke a computer-use agent to operate apps on this Mac.', '调用计算机操作智能体，在此 Mac 上操作应用程序。'],
+    ['Invoke a computer-use agent to operate apps on this Windows PC.', '调用计算机操作智能体，在此 Windows PC 上操作应用程序。'],
+    ['Invoke a browser with computer-use tools only with experimental model.', '仅在实验性模型下调用带有计算机操作工具的浏览器。'],
+    [
+      'Produces and verifies spreadsheets (.xlsx), documents (.docx), slide decks (.pptx), and PDFs (.pdf). Use when creating, editing, or filling .xlsx, .docx, .pptx, or .pdf files. Don\'t use for plain Markdown, source code, JSON/CSV/YAML data files, or interactive HTML widgets.',
+      '生成并校验电子表格（.xlsx）、文档（.docx）、演示文稿（.pptx）和 PDF（.pdf）。适用于创建、编辑或填写 .xlsx、.docx、.pptx 或 .pdf 文件；不适用于纯 Markdown、源代码、JSON/CSV/YAML 数据文件或交互式 HTML 微件。'
+    ],
+    [
+      'Guide and live docs workflow for Google Antigravity (AGY, `agy` CLI, App, IDE, extensions, Python SDK). Activate for questions on Antigravity features, models, sign-in, plans, Google Workspace, Gemini for business (Team Standard and Team Premium), pay-as-you-go (PAYG), pricing, billing, quotas, AI credits, upgrades, releases, or customizations—including short names ("Neon", "Carbon", "Hydrogen", "Orchestrator") when asking about models or plans, not unrelated products like Neon Postgres.',
+      'Google Antigravity（AGY、`agy` CLI、桌面应用、IDE、扩展与 Python SDK）的指南与在线文档查询工作流。当涉及 Antigravity 功能、模型、登录、方案套餐、Google Workspace、Gemini for business（Team Standard 与 Team Premium）、按量付费（PAYG）、定价、计费、配额、AI 积分、升级、版本发布或自定义配置相关问题时激活此技能——包括询问模型或方案时使用的简称（“Neon”、“Carbon”、“Hydrogen”、“Orchestrator”），但不包括 Neon Postgres 等无关产品。'
+    ],
+    [
+      'Interactive guide to design, create, verify, and troubleshoot scheduled background automations. Use this skill when the user wants to create an automated or recurring scheduled task (e.g. "summarize my emails every morning", "every Monday send me a to-do list") or diagnose why an existing scheduled automation missed or failed to deliver. Also triggered by the /automation slash command.',
+      '用于设计、创建、验证和排查定时后台自动化任务的交互式指南。当用户希望创建自动或周期性定时任务（例如“每天早上总结我的邮件”、“每周一给我发送待办清单”），或诊断现有定时自动化任务为何漏跑或未能交付结果时，请使用此技能。也可通过 /automation 斜杠命令触发。'
+    ],
+    [
+      'Create, customize, and package UI theme plugins (color palettes, syntax highlighting, and optional Home and Chat wallpapers). Use when the user types /theme or asks to create, make, customize, change, tune, or fix a UI theme, restyle how the app looks, pick custom colors, or add a Home or Chat wallpaper. Don\'t use for general plugin lifecycle (use plugin) or styling standalone web apps.',
+      '创建、自定义并打包 UI 主题插件（配色方案、语法高亮，以及可选的主页和对话壁纸）。当用户输入 /theme 或要求创建、制作、自定义、更改、微调、修复 UI 主题、重新设计应用外观、挑选自定义颜色，或添加主页/对话壁纸时使用。不要用于常规插件生命周期管理（请使用 plugin 技能）或为独立 Web 应用编写样式。'
+    ],
+    ['UI Plugin 1', 'UI 插件 1'],
+    ['Automation 2', '自动化 2'],
+    ["Opening coder-1's conversation needs the app.", '打开 coder-1 的会话需要在应用内操作。'],
+    ['coder-1 runs on another machine; open it there.', 'coder-1 运行在另一台设备上；请在该设备中打开。'],
+    ['coder-1 runs on workstation-2; open it there.', 'coder-1 运行在 workstation-2 上；请在该设备中打开。'],
+    ['Exported swarm.gif (12 frames, 120 KB)', '已导出 swarm.gif（12 帧，120 KB）'],
+    ['Download swarm.gif', '下载 swarm.gif'],
+    ['Exporting swarm.gif...', '正在导出 swarm.gif…'],
+    ['Rendering swarm.gif...', '正在渲染 swarm.gif…']
+  ];
+  for (const [en, zh] of builtinCases) {
+    assert.strictEqual(api.translateString(en), zh, `Built-in translation mismatch for: ${en.slice(0, 80)}`);
+  }
+
+  // Sidecar row lowercase `builtin` badge disambiguation (must NOT translate global lowercase `builtin`)
+  const sidecarBuiltinBadge = makeEl({ tag: 'SPAN', parent: makeEl({ tag: 'DIV', testid: 'sidecar-row' }) });
+  assert.strictEqual(api.translateString('builtin', sidecarBuiltinBadge), '内置');
+  assert.strictEqual(api.translateString('builtin', makeEl({ tag: 'DIV' })), 'builtin');
+
+  // Built-in Skill Detail Modal (data-testid="doc-row-modal") Markdown heading & inline template translation
+  const skillH1Text = makeTextNode('Scheduled Automations');
+  const skillLeadText = makeTextNode('This skill is ');
+  const skillStrongText = makeTextNode('strictly for scheduled (cron) automations');
+  const skillMidText = makeTextNode('. Do not use it to create UI sidecars, continuous generic command/daemon sidecars, or in-turn timers (use the ');
+  const skillCodeText = makeTextNode('schedule');
+  const skillTailText = makeTextNode(' tool instead).');
+  const docRowModal = makeEl({
+    tag: 'DIV',
+    testid: 'doc-row-modal',
+    children: [
+      makeEl({
+        tag: 'DIV',
+        attrs: { 'data-markdown-root': '' },
+        children: [
+          makeEl({ tag: 'H1', children: [skillH1Text] }),
+          makeEl({
+            tag: 'P',
+            children: [
+              skillLeadText,
+              makeEl({ tag: 'STRONG', children: [skillStrongText] }),
+              skillMidText,
+              makeEl({ tag: 'CODE', children: [skillCodeText] }),
+              skillTailText
+            ]
+          })
+        ]
+      })
+    ]
+  });
+  api.translateNode(docRowModal);
+  assert.strictEqual(skillH1Text.nodeValue, '定时自动化任务');
+  assert.strictEqual(skillLeadText.nodeValue, '此技能');
+  assert.strictEqual(skillStrongText.nodeValue, '仅用于定时（cron）自动化任务');
+  assert.strictEqual(skillMidText.nodeValue, '。请勿用它创建 UI 后台服务、持续运行的通用命令/守护进程后台服务，或会话内计时器（请改用 ');
+  assert.strictEqual(skillCodeText.nodeValue, 'schedule', 'Inline <code> inside doc-row-modal must stay untouched');
+  assert.strictEqual(skillTailText.nodeValue, ' 工具）。');
 
   const zhStart = performance.now();
   for (let i = 0; i < 1000; i++) {

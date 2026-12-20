@@ -390,6 +390,7 @@ function antigravityI18nBootstrap(
     isLiveTurnSpeakerContext,
     isComputerConfirmationCardContext,
     isSnoozeNowBadgeContext,
+    isSidecarBuiltinBadgeContext,
     getSettingsPageSubtitleContainer,
     isAutoMtEligibleContext,
     isPluginDetailMarkdownContext
@@ -653,6 +654,9 @@ function antigravityI18nBootstrap(
     }
     if ((normLower === 'system:' || norm === '跟随系统：') && isSwarmContext(contextEl)) {
       return leadWs + '系统：' + trailWs;
+    }
+    if (norm === 'builtin' && isSidecarBuiltinBadgeContext(contextEl)) {
+      return leadWs + '内置' + trailWs;
     }
 
     return null;
