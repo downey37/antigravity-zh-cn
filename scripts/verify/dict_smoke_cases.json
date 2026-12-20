@@ -1,0 +1,5 @@
+{
+  "_comment": "Data-driven smoke assertions for dictionary, attr_dict, and OTA rules. Automatically loaded by test_translation_rules.js so routine localization updates don't need to edit the 2600-line JS test file.",
+  "text": [],
+  "attr": []
+}

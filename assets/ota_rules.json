@@ -70,13 +70,6 @@
     "id": "n-left-count"
   },
   {
-    "pattern": "^(.*?)·\\s*Expires\\s+(.+?)\\s*\\((\\d+)d left\\)$",
-    "flags": "i",
-    "replace": "$1· 有效期至 $2（剩余 $3 天）",
-    "requireAscii": true,
-    "id": "dot-expires-date-days"
-  },
-  {
     "pattern": "^Redeemed (.+?)! (.+?) (?:are|is) back to 100%\\.$",
     "flags": "i",
     "replace": "已兑换 $1！$2 已恢复至 100%。",
@@ -215,13 +208,6 @@
     "replace": "$1 颜色选择器",
     "requireAscii": true,
     "id": "named-color-picker"
-  },
-  {
-    "pattern": "^Low contrast ratio \\(([^)]+):1\\)\\. Text may be hard to read\\.$",
-    "flags": "i",
-    "replace": "对比度较低（$1:1），文字可能难以辨认。",
-    "requireAscii": true,
-    "id": "low-contrast-ratio"
   },
   {
     "pattern": "^Opened from (.+)$",
@@ -476,13 +462,6 @@
     "id": "no-connectors-match"
   },
   {
-    "pattern": "^No automations match \"(.+)\"$",
-    "flags": "i",
-    "replace": "没有匹配“$1”的自动化任务",
-    "requireAscii": true,
-    "id": "no-automations-match"
-  },
-  {
     "pattern": "^No messages matching \"(.+)\"$",
     "flags": "i",
     "replace": "没有匹配“$1”的消息",
@@ -495,13 +474,6 @@
     "replace": "设为默认：$1",
     "requireAscii": true,
     "id": "make-default-account"
-  },
-  {
-    "pattern": "^Disconnect (.+)$",
-    "flags": "i",
-    "replace": "断开 $1",
-    "requireAscii": true,
-    "id": "disconnect-account"
   },
   {
     "pattern": "^Account this MCP server uses:\\s*(.+)$",
@@ -1279,13 +1251,6 @@
     "replace": "$1 个插件",
     "requireAscii": true,
     "id": "n-plugins-count"
-  },
-  {
-    "pattern": "^Remote active \\((\\d+)\\)$",
-    "flags": "i",
-    "replace": "远程活跃（$1）",
-    "requireAscii": true,
-    "id": "remote-active-count"
   },
   {
     "pattern": "^See more in (.+)$",

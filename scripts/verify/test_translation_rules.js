@@ -2603,6 +2603,20 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   assert.strictEqual(nextCardBtn.getAttribute('aria-label'), '下一张卡片');
   assert.strictEqual(dismissSugBtn.getAttribute('aria-label'), '忽略建议');
 
+  // Data-driven smoke cases (routine dictionary / attr_dict / OTA additions)
+  const dictSmokePath = path.join(__dirname, 'dict_smoke_cases.json');
+  if (fs.existsSync(dictSmokePath)) {
+    const dictSmoke = JSON.parse(fs.readFileSync(dictSmokePath, 'utf8'));
+    for (const [en, zh] of Array.isArray(dictSmoke.text) ? dictSmoke.text : []) {
+      assert.strictEqual(api.translateString(en), zh, `Smoke text translation mismatch for: ${en}`);
+    }
+    for (const [attrName, en, zh] of Array.isArray(dictSmoke.attr) ? dictSmoke.attr : []) {
+      const el = makeEl({ tag: 'BUTTON', attrs: { [attrName]: en } });
+      api.translateElementAttrs(el);
+      assert.strictEqual(el.getAttribute(attrName), zh, `Smoke attr ${attrName} mismatch for: ${en}`);
+    }
+  }
+
   const zhStart = performance.now();
   for (let i = 0; i < 1000; i++) {
     assert.strictEqual(api.translateString('这是一段不需要翻译的纯中文内容'), '这是一段不需要翻译的纯中文内容');
