@@ -25,6 +25,8 @@ function createContextRules() {
     '[data-testid="jetbox-access-blocked-screen"]',
     '[data-testid="persona-description"]',
     '[data-testid*="persona-option-"]',
+    '[data-testid="suggested-actions-section"]',
+    '[data-testid="select-plan-lookup-error"]',
     '[data-testid="plugin-suggested-prompt-row"]'
   ].join(', ');
 

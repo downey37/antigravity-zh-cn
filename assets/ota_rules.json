@@ -14,20 +14,6 @@
     "id": "updated-zh-date-or-clock"
   },
   {
-    "pattern": "^Higher limits on\\s+(Google AI Ultra 20x|Google AI Ultra 5x|Google AI Ultra|Google AI Pro|Google AI Plus|AI Ultra 20x|AI Ultra 5x|AI Ultra|AI Pro|AI Plus|AI Enterprise)$",
-    "flags": "i",
-    "replace": "$1 享更高配额",
-    "requireAscii": true,
-    "id": "higher-limits-on-plan"
-  },
-  {
-    "pattern": "^(\\d+)[- ]hour\\s+limit$",
-    "flags": "i",
-    "replace": "$1 小时配额",
-    "requireAscii": true,
-    "id": "n-hour-limit"
-  },
-  {
     "pattern": "^Saved Gemini API key ending in (.+)$",
     "flags": "i",
     "replace": "已保存的 Gemini API 密钥（尾号 $1）",
@@ -168,48 +154,6 @@
     "id": "no-cookies-found-for-chrome"
   },
   {
-    "pattern": "^Imported (\\d+) cookies? for (.+?) from (.+?) and reloaded (.+)\\.$",
-    "flags": "i",
-    "replace": "已从 $3 导入 $2 的 $1 个 Cookie，并重新加载了 $4。",
-    "requireAscii": true,
-    "id": "imported-cookies-reloaded"
-  },
-  {
-    "pattern": "^Imported (\\d+) cookies? for (.+?) from ([^.]+)\\. No cookies found for (.+) in Chrome\\.$",
-    "flags": "i",
-    "replace": "已从 $3 导入 $2 的 $1 个 Cookie。在 Chrome 中未找到 $4 的 Cookie。",
-    "requireAscii": true,
-    "id": "imported-cookies-for-empty"
-  },
-  {
-    "pattern": "^Imported (\\d+) cookies? for (.+?) from ([^.]+)\\.$",
-    "flags": "i",
-    "replace": "已从 $3 导入 $2 的 $1 个 Cookie。",
-    "requireAscii": true,
-    "id": "imported-cookies-only"
-  },
-  {
-    "pattern": "^Imported (\\d+) cookies? from ([^.]+) and reloaded (.+)\\.$",
-    "flags": "i",
-    "replace": "已从 $2 导入 $1 个 Cookie，并重新加载了 $3。",
-    "requireAscii": true,
-    "id": "imported-cookies-from-chrome-reloaded"
-  },
-  {
-    "pattern": "^Imported (\\d+) cookies? from ([^.]+)\\.$",
-    "flags": "i",
-    "replace": "已从 $2 导入 $1 个 Cookie。",
-    "requireAscii": true,
-    "id": "imported-cookies-from-chrome"
-  },
-  {
-    "pattern": "^Updated (\\d+) sites?\\.$",
-    "flags": "i",
-    "replace": "已更新 $1 个网站。",
-    "requireAscii": true,
-    "id": "updated-n-sites"
-  },
-  {
     "pattern": "^(.+?):\\s*([\\d,]+)\\s+tokens?$",
     "flags": "i",
     "replace": "$1：$2 tokens",
@@ -292,20 +236,6 @@
     "replace": "语言服务器：$1",
     "requireAscii": true,
     "id": "language-server-ver"
-  },
-  {
-    "pattern": "^Web app:\\s*(.+)$",
-    "flags": "i",
-    "replace": "Web 应用：$1",
-    "requireAscii": true,
-    "id": "web-app-ver"
-  },
-  {
-    "pattern": "^Release channel:\\s*(.+)$",
-    "flags": "i",
-    "replace": "发布通道：$1",
-    "requireAscii": true,
-    "id": "release-channel-name"
   },
   {
     "pattern": "^System default \\((.+)\\)$",
@@ -497,13 +427,6 @@
     "id": "live-preview-unavail"
   },
   {
-    "pattern": "^Preview unavailable — (.+)$",
-    "flags": "i",
-    "replace": "预览不可用 — $1",
-    "requireAscii": true,
-    "id": "preview-unavail-reason"
-  },
-  {
     "pattern": "^Showing latest (\\d+) browser steps?$",
     "flags": "i",
     "replace": "仅显示最近 $1 步浏览器操作",
@@ -572,13 +495,6 @@
     "replace": "设为默认：$1",
     "requireAscii": true,
     "id": "make-default-account"
-  },
-  {
-    "pattern": "^Reconnect (.+)$",
-    "flags": "i",
-    "replace": "重新连接 $1",
-    "requireAscii": true,
-    "id": "reconnect-account"
   },
   {
     "pattern": "^Disconnect (.+)$",
@@ -994,13 +910,6 @@
     "id": "branch-current-name"
   },
   {
-    "pattern": "^Model:\\s*(.+)$",
-    "flags": "i",
-    "replace": "模型：$1",
-    "requireAscii": true,
-    "id": "model-colon-name"
-  },
-  {
     "pattern": "^Retrying transcription \\(attempt (\\d+)\\)\\.\\.\\.$",
     "flags": "i",
     "replace": "正在重试转写（第 $1 次尝试）…",
@@ -1316,13 +1225,6 @@
     "id": "go-to-slide-n"
   },
   {
-    "pattern": "^Go to #(\\d+) on the Board$",
-    "flags": "i",
-    "replace": "跳转到协作板 #$1",
-    "requireAscii": true,
-    "id": "swarm-go-to-seq"
-  },
-  {
     "pattern": "^Runs on ([^.!?\\n]{1,60})$",
     "flags": "i",
     "replace": "运行于 $1",
@@ -1365,13 +1267,6 @@
     "id": "workspace-upgrade-capabilities"
   },
   {
-    "pattern": "^Please fill in all required fields: (.+)$",
-    "flags": "i",
-    "replace": "请填写所有必填字段：$1",
-    "requireAscii": true,
-    "id": "env-required-fields"
-  },
-  {
     "pattern": "^Plugin: (.+)$",
     "flags": "i",
     "replace": "插件：$1",
@@ -1398,5 +1293,110 @@
     "replace": "查看更多：$1",
     "requireAscii": true,
     "id": "see-more-in-shelf"
+  },
+  {
+    "pattern": "^Failed to get prompt:\\s*failed to get prompt ([^\\s:]+) from ([^\\s:]+):(?:\\s*%!v\\(MISSING\\):)?\\s*calling \"([^\"]+)\":\\s*prompt ([`\"']?[^`\"'\\s]+[`\"']?) needs the ([`\"']?[^`\"'\\s]+[`\"']?) argument.*?\\(error ID:\\s*([^)]+)\\)$",
+    "flags": "i",
+    "replace": "从 $2 获取提示词 $1 失败：调用 \"$3\" 出错：提示词 $4 缺少必需参数 $5（错误 ID：$6）",
+    "requireAscii": true,
+    "id": "mcp-get-prompt-needs-arg"
+  },
+  {
+    "pattern": "^Failed to get prompt:\\s*failed to get prompt ([^\\s:]+) from ([^\\s:]+):(?:\\s*%!v\\(MISSING\\):)?\\s*calling \"([^\"]+)\":\\s*(.+?)(?::\\s*failed to get prompt \\1 from \\2:.*?)?\\s*\\(error ID:\\s*([^)]+)\\)$",
+    "flags": "i",
+    "replace": "从 $2 获取提示词 $1 失败：调用 \"$3\" 出错：$4（错误 ID：$5）",
+    "requireAscii": true,
+    "id": "mcp-get-prompt-calling-err"
+  },
+  {
+    "pattern": "^Failed to get prompt:\\s*(.+?)\\s*\\(error ID:\\s*([^)]+)\\)$",
+    "flags": "i",
+    "replace": "获取提示词失败：$1（错误 ID：$2）",
+    "requireAscii": true,
+    "id": "mcp-get-prompt-generic-err"
+  },
+  {
+    "pattern": "^Available for ([A-Za-z0-9._-]+) project$",
+    "flags": "i",
+    "replace": "适用于 $1 项目",
+    "requireAscii": true,
+    "id": "available-for-project"
+  },
+  {
+    "pattern": "^Managed by (.+)$",
+    "flags": "i",
+    "replace": "由 $1 管理",
+    "requireAscii": true,
+    "id": "managed-by-org"
+  },
+  {
+    "pattern": "^(Gemini Enterprise Standard|Gemini Enterprise Plus|Gemini Enterprise|Team Standard|Team Premium|Antigravity Enterprise|Gemini Code Assist Standard|Gemini Code Assist Enterprise) for (.+)$",
+    "flags": "i",
+    "replace": "$1（$2）",
+    "requireAscii": true,
+    "id": "plan-tier-for-org"
+  },
+  {
+    "pattern": "^Location:\\s*(.+)$",
+    "flags": "i",
+    "replace": "位置：$1",
+    "requireAscii": true,
+    "id": "license-location-val"
+  },
+  {
+    "pattern": "^Organization:\\s*(.+)$",
+    "flags": "i",
+    "replace": "组织：$1",
+    "requireAscii": true,
+    "id": "organization-colon-val"
+  },
+  {
+    "pattern": "^Project ID:\\s*(.+)$",
+    "flags": "i",
+    "replace": "项目 ID：$1",
+    "requireAscii": true,
+    "id": "project-id-colon-val"
+  },
+  {
+    "pattern": "^Manage your (.+) membership in Google One\\.$",
+    "flags": "i",
+    "replace": "在 Google One 中管理你的 $1 会员资格。",
+    "requireAscii": true,
+    "id": "manage-google-one-membership"
+  },
+  {
+    "pattern": "^No Gemini Enterprise license found or auto-assign disabled for project (.+?) \\(([^)]+)\\)\\.$",
+    "flags": "i",
+    "replace": "未在项目 $1（$2）中找到 Gemini Enterprise 许可证，或未启用自动分配。",
+    "requireAscii": true,
+    "id": "no-ge-license-project-region"
+  },
+  {
+    "pattern": "^Google sign-in was canceled or access was denied:\\s*(.+)$",
+    "flags": "i",
+    "replace": "Google 登录已取消或访问被拒绝：$1",
+    "requireAscii": true,
+    "id": "google-signin-canceled-err"
+  },
+  {
+    "pattern": "^Error starting sign-in:\\s*(.+)$",
+    "flags": "i",
+    "replace": "启动登录失败：$1",
+    "requireAscii": true,
+    "id": "error-starting-signin"
+  },
+  {
+    "pattern": "^Error submitting auth code:\\s*(.+)$",
+    "flags": "i",
+    "replace": "提交授权码失败：$1",
+    "requireAscii": true,
+    "id": "error-submitting-auth-code"
+  },
+  {
+    "pattern": "^Back to ([^,.\\n]{1,50})$",
+    "flags": "i",
+    "replace": "返回 $1",
+    "requireAscii": true,
+    "id": "back-to-parent-page"
   }
 ]

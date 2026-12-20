@@ -2378,6 +2378,231 @@ function runTranslationRulesVerification({ i18nCode, projectRoot, pkgVersion = '
   assert.strictEqual(skillCodeText.nodeValue, 'schedule', 'Inline <code> inside doc-row-modal must stay untouched');
   assert.strictEqual(skillTailText.nodeValue, ' 工具）。');
 
+  // Official Antigravity Go backend MCP error chains + reusable cross-MCP error patterns
+  const mcpErrorCases = [
+    [
+      'Failed to get prompt: failed to get prompt port_unit from rust-anything_rust-anything: %!v(MISSING): calling "prompts/get": prompt `port_unit` needs the `path` argument: failed to get prompt port_unit from rust-anything_rust-anything: %!v(MISSING): calling "prompts/get": prompt `port_unit` needs the `path` argument (error ID: 4f079c27760b46cca709f0ded1ebb55a)',
+      '从 rust-anything_rust-anything 获取提示词 port_unit 失败：调用 "prompts/get" 出错：提示词 `port_unit` 缺少必需参数 `path`（错误 ID：4f079c27760b46cca709f0ded1ebb55a）'
+    ],
+    [
+      'Failed to get prompt: failed to get prompt review_pr from github: calling "prompts/get": jsonrpc2: code -32602: missing required argument: pr_number (error ID: deadbeef01)',
+      '从 github 获取提示词 review_pr 失败：调用 "prompts/get" 出错：JSON-RPC 错误 (-32602)：缺少必需参数：pr_number（错误 ID：deadbeef01）'
+    ],
+    [
+      'Failed to get prompt: failed to get prompt deploy from my-mcp: %!v(MISSING): calling "prompts/get": branch main is protected: failed to get prompt deploy from my-mcp: %!v(MISSING): calling "prompts/get": branch main is protected (error ID: 1234abcd)',
+      '从 my-mcp 获取提示词 deploy 失败：调用 "prompts/get" 出错：branch main is protected（错误 ID：1234abcd）'
+    ],
+    [
+      'Failed to get prompt: mcp server "figma" is not ready (status STARTING) (error ID: 99aa)',
+      '获取提示词失败：MCP 服务“figma”尚未就绪（状态：STARTING）（错误 ID：99aa）'
+    ],
+    [
+      'Failed to get prompt: failed to get prompt summarize from local-mcp: calling "prompts/get": context deadline exceeded (error ID: abcd1234)',
+      '从 local-mcp 获取提示词 summarize 失败：调用 "prompts/get" 出错：请求超时（context deadline exceeded）（错误 ID：abcd1234）'
+    ],
+    [
+      'MCP error: calling "tools/call": tool "search" on mcp server "notion" is disabled (error ID: f00d)',
+      'MCP 错误：调用 "tools/call" 出错：MCP 服务“notion”上的工具“search”已禁用（错误 ID：f00d）'
+    ],
+    [
+      'MCP error -32602: Invalid params: missing required argument "path"',
+      'MCP 错误 -32602：参数无效：缺少必需参数 "path"'
+    ],
+    [
+      'Failed to load MCP servers: MCP server connection closed unexpectedly for my-mcp: EOF',
+      '加载 MCP 服务失败：MCP 服务 my-mcp 连接意外断开：连接意外中断（EOF）'
+    ],
+    [
+      'Failed to write MCP config: server "demo" not found in config',
+      '写入 MCP 配置失败：配置中未找到服务“demo”'
+    ],
+    [
+      'Failed to list prompts: mcp server "slack" is disabled (error ID: 7788)',
+      '获取提示词列表失败：MCP 服务“slack”已禁用（错误 ID：7788）'
+    ],
+    [
+      'Failed to call MCP App tool render_chart: tool "render_chart" on mcp server "viz" does not declare an MCP App',
+      '调用 MCP 应用工具 render_chart 失败：MCP 服务“viz”上的工具“render_chart”未声明 MCP 应用'
+    ],
+    [
+      'Failed to read MCP App resource: resource ui://demo is empty',
+      '读取 MCP 应用资源失败：资源 ui://demo 为空'
+    ],
+    [
+      'RPC error in GetMcpPrompt (error ID: 4f079c27760b46cca709f0ded1ebb55a)',
+      'GetMcpPrompt 发生 RPC 错误（错误 ID：4f079c27760b46cca709f0ded1ebb55a）'
+    ],
+    [
+      'Error ID: 4f079c27760b46cca709f0ded1ebb55a',
+      '错误 ID：4f079c27760b46cca709f0ded1ebb55a'
+    ],
+    [
+      'Tool arguments must be a JSON object',
+      '工具参数必须是 JSON 对象'
+    ],
+    [
+      'Media content in prompt is not yet supported',
+      '暂不支持在提示词中包含媒体内容'
+    ],
+    [
+      'MCP server connection closed unexpectedly without explicit error',
+      'MCP 服务连接意外断开（未返回具体错误）'
+    ],
+    [
+      'MCP server "corp-mcp" is not in your organization\'s allowlist',
+      'MCP 服务“corp-mcp”不在你所在组织的允许列表中'
+    ],
+    [
+      'Tool `lint` needs the `target` parameter',
+      '工具 `lint` 缺少必需参数 `target`'
+    ]
+  ];
+  for (const [en, zh] of mcpErrorCases) {
+    assert.strictEqual(api.translateString(en), zh, `MCP error translation mismatch for: ${en.slice(0, 90)}`);
+  }
+
+  // Home start-screen starter suggestions (all personas), pre-login verification, plan check & onboarding Terms
+  const startAndOnboardingCases = [
+    ['Build me a web app', '帮我构建一个 Web 应用'],
+    ['Add a Gemini feature to my app', '为我的应用添加 Gemini 功能'],
+    ['Bring over my setup from other Agentic Developer Tools', '从其他智能体开发工具迁移我的配置'],
+    ['Brief me on my meetings every morning', '每天早上为我汇总日程会议'],
+    ['Catch up on my recent meeting notes', '快速回顾我近期的会议纪要'],
+    ['Turn a doc into a slide deck', '将文档转换为演示文稿'],
+    ['Check a BigQuery table for anomalies', '排查 BigQuery 数据表中的异常'],
+    ['Build a dashboard from my sheet', '根据我的表格生成数据看板'],
+    ['Analyze user trends and retention cohorts', '分析用户趋势与留存队列'],
+    ['Query research databases for recent papers on a topic', '检索科研数据库中的相关最新论文'],
+    ['Explore the proteins behind our 24-hour body clock.', '探索调控人体 24 小时生物钟的蛋白质。'],
+    ['Predict the functional impact of a genomic variant', '预测基因组变异的功能影响'],
+    ['Explore the synthesis of aspirin.', '探索阿司匹林的合成机理。'],
+    ['Build a page from my Figma design', '根据我的 Figma 设计稿构建页面'],
+    ['Turn a screenshot into a web page', '将截图转换为网页'],
+    ['Write a design brief from my research', '根据我的调研内容撰写设计简报'],
+    ['Summarize a spreadsheet', '总结电子表格内容'],
+    ['Data & Analytics', '数据与分析'],
+    ['Antigravity can review code, trace errors, and ship across your stack.', 'Antigravity 可以审查代码、排查错误并全栈交付功能。'],
+    ['Antigravity can draft docs, analyze files, and organize your work.', 'Antigravity 可以起草文档、分析文件并整理你的工作内容。'],
+    ['Workforce Identity Federation', '员工身份联合 (Workforce Identity Federation)'],
+    ['Verify your account to continue using Antigravity.', '请验证你的账号以继续使用 Antigravity。'],
+    ['Your account is not eligible for this service.', '你的账号暂不符合使用此服务的条件。'],
+    ['Your account is not eligible for Gemini Code Assist at this time.', '你的账号目前暂不符合使用 Gemini Code Assist 的条件。'],
+    ['Antigravity free quota', 'Antigravity 免费配额'],
+    ['Antigravity Free', 'Antigravity 免费版'],
+    ['Free tier', '免费版'],
+    ['Location: Global', '位置：全球'],
+    ['Location: United States', '位置：美国'],
+    ['Location: Europe', '位置：欧洲'],
+    ['Location: us-central1', '位置：us-central1'],
+    ['Available for my-gcp-project project', '适用于 my-gcp-project 项目'],
+    ['Managed by Acme Corp', '由 Acme Corp 管理'],
+    ['Managed by your organization', '由你的组织统一管理'],
+    ['Gemini Enterprise for Acme Corp', 'Gemini Enterprise（Acme Corp）'],
+    ['Team Standard for Acme Corp', 'Team Standard（Acme Corp）'],
+    ['Organization: Acme Corp', '组织：Acme Corp'],
+    ['Project ID: my-gcp-project', '项目 ID：my-gcp-project'],
+    ['Manage your Google AI Pro membership in Google One.', '在 Google One 中管理你的 Google AI Pro 会员资格。'],
+    ['Manage your Google AI Ultra membership in Google One.', '在 Google One 中管理你的 Google AI Ultra 会员资格。'],
+    ['No Gemini Enterprise license was found for this project and location.', '在此项目与区域下未找到 Gemini Enterprise 许可证。'],
+    ['No Gemini Enterprise license found or auto-assign disabled for project my-proj (global).', '未在项目 my-proj（global）中找到 Gemini Enterprise 许可证，或未启用自动分配。'],
+    ['License selection required', '需要选择许可证'],
+    ['Personal plans are disabled by administrator policy.', '个人套餐已被管理员策略禁用。'],
+    ['Google sign-in was canceled or access was denied: access_denied', 'Google 登录已取消或访问被拒绝：access_denied'],
+    ['Error starting sign-in: network error', '启动登录失败：network error'],
+    ['Error submitting auth code: invalid_grant', '提交授权码失败：invalid_grant'],
+    ['Back to Settings', '返回 Settings'],
+    ['Antigravity\u2019s agents are powerful and will help you get a lot done better and faster than before, but still make sure to verify the actions taken by the agent.', 'Antigravity 的智能体功能强大，能够帮你更高效、更出色地完成任务，但仍请务必核实智能体执行的操作。'],
+    ['Telemetry is turned off for your account. Antigravity does not collect any of your prompts, content, or model responses but will still collect general usage patterns (e.g., feature adoption, active user counts).', '你的账号已关闭遥测功能。Antigravity 不会收集你的任何提示词、内容或模型回复，但仍会收集常规使用模式（例如功能采用率和活跃用户数）。'],
+    ['Sign up for newsletters, tips and tricks, and other notifications about Antigravity.', '订阅关于 Antigravity 的资讯动态、实用技巧及其他通知。'],
+    ['Get Anything Done with Antigravity', '用 Antigravity 高效完成一切任务'],
+    ['Plugins are packaged collections of skills and MCPs to help the Agent in Antigravity work with Google developer products. You can always change your choices in Settings.', '插件是技能与 MCP 的打包合集，可帮助 Antigravity 中的智能体配合 Google 开发者产品工作。你随时可以在设置中更改选择。']
+  ];
+  for (const [en, zh] of startAndOnboardingCases) {
+    assert.strictEqual(api.translateString(en), zh, `Start/Onboarding translation mismatch for: ${en}`);
+  }
+
+  // Select-plan card "Free" context disambiguation + generic "Free" remains untouched
+  const planFreeText = makeTextNode('Free');
+  const planSubText = makeTextNode('Limited usage at no cost');
+  const selectPlanCard = makeEl({
+    tag: 'DIV',
+    testid: 'select-plan-card',
+    children: [
+      makeEl({
+        tag: 'DIV',
+        testid: 'select-plan-row',
+        attrs: { role: 'radio' },
+        children: [
+          makeEl({ tag: 'SPAN', cls: 'font-medium', children: [planFreeText] }),
+          makeEl({ tag: 'SPAN', children: [planSubText] })
+        ]
+      })
+    ]
+  });
+  api.translateNode(selectPlanCard);
+  assert.strictEqual(planFreeText.nodeValue, '免费版');
+  assert.strictEqual(planSubText.nodeValue, '免费提供有限额度');
+  assert.strictEqual(api.translateString('Free', makeEl({ tag: 'DIV' })), 'Free');
+
+  // Onboarding Terms footer & consent checkbox split " and" / "and " + WIF link split
+  const tosFooterAnd = makeTextNode(' and');
+  const tosFooterEl = makeEl({
+    tag: 'P',
+    children: [
+      makeTextNode('Terms and Privacy:'),
+      makeTextNode(' '),
+      makeEl({ tag: 'A', children: [makeTextNode('Google '), makeTextNode('Antigravity'), makeTextNode(' Terms of Service')] }),
+      tosFooterAnd,
+      makeTextNode(' '),
+      makeEl({ tag: 'A', children: [makeTextNode('Google Privacy Policy')] }),
+      makeTextNode('.')
+    ]
+  });
+  api.translateNode(tosFooterEl);
+  assert.strictEqual(tosFooterAnd.nodeValue, ' 和');
+
+  const tosConsentAnd = makeTextNode('and ');
+  const tosConsentEl = makeEl({
+    tag: 'SPAN',
+    children: [
+      makeTextNode('Allow Google to collect and use your Interactions data, subject to the'),
+      makeTextNode(' '),
+      makeEl({ tag: 'A', children: [makeTextNode('Google '), makeTextNode('Antigravity'), makeTextNode(' Terms of Service')] }),
+      makeTextNode(' '),
+      tosConsentAnd,
+      makeEl({ tag: 'A', children: [makeTextNode('Google Privacy Policy')] }),
+      makeTextNode('. You can control this from your settings at any point.')
+    ]
+  });
+  api.translateNode(tosConsentEl);
+  assert.strictEqual(tosConsentAnd.nodeValue, '和 ');
+
+  const wifLead = makeTextNode('Use this option if your administrator has provided you with a Google Cloud ');
+  const wifLink = makeTextNode('Workforce Identity Federation');
+  const wifTail = makeTextNode(' URL');
+  const wifPara = makeEl({
+    tag: 'P',
+    children: [wifLead, makeEl({ tag: 'A', children: [wifLink] }), wifTail]
+  });
+  api.translateNode(wifPara);
+  assert.strictEqual(wifLead.nodeValue, '如果你的管理员向你提供了 Google Cloud ');
+  assert.strictEqual(wifLink.nodeValue, '员工身份联合 (Workforce Identity Federation)');
+  assert.strictEqual(wifTail.nodeValue, ' URL，请使用此选项');
+
+  // Home card deck & starter suggestions aria-label attributes
+  const carouselEl = makeEl({ tag: 'SECTION', attrs: { 'aria-label': 'Announcements and tips' } });
+  const prevCardBtn = makeEl({ tag: 'BUTTON', attrs: { 'aria-label': 'Previous card' } });
+  const nextCardBtn = makeEl({ tag: 'BUTTON', attrs: { 'aria-label': 'Next card' } });
+  const dismissSugBtn = makeEl({ tag: 'BUTTON', attrs: { 'aria-label': 'Dismiss suggestion' } });
+  api.translateElementAttrs(carouselEl);
+  api.translateElementAttrs(prevCardBtn);
+  api.translateElementAttrs(nextCardBtn);
+  api.translateElementAttrs(dismissSugBtn);
+  assert.strictEqual(carouselEl.getAttribute('aria-label'), '公告与使用技巧');
+  assert.strictEqual(prevCardBtn.getAttribute('aria-label'), '上一张卡片');
+  assert.strictEqual(nextCardBtn.getAttribute('aria-label'), '下一张卡片');
+  assert.strictEqual(dismissSugBtn.getAttribute('aria-label'), '忽略建议');
+
   const zhStart = performance.now();
   for (let i = 0; i < 1000; i++) {
     assert.strictEqual(api.translateString('这是一段不需要翻译的纯中文内容'), '这是一段不需要翻译的纯中文内容');

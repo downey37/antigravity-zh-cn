@@ -1631,6 +1631,246 @@ function createDynamicRules(helpers) {
     return replaced !== norm ? replaced : s;
   }
 
+  function dedupeRepeatedErrorChain(text) {
+    let cur = String(text || '').trim();
+    // 清理 Go 后端 fmt.Errorf 少参导致的 %!v(MISSING) 等格式化残渣
+    cur = cur
+      .replace(/:\s*%![a-z]\(MISSING\)(?=\s*:|$)/gi, '')
+      .replace(/^%![a-z]\(MISSING\)\s*:\s*/i, '')
+      .trim();
+    // 折叠后端错误包装链把完全相同的错误串以 ": " 重复拼接两遍（X: X -> X）
+    for (let pass = 0; pass < 2; pass++) {
+      const len = cur.length;
+      if (len < 16) break;
+      let collapsed = false;
+      const start = Math.max(8, Math.floor(len / 2) - 4);
+      const end = Math.min(len - 8, Math.floor(len / 2) + 4);
+      for (let i = start; i <= end; i++) {
+        if (cur[i] === ':') {
+          const left = cur.slice(0, i).trim();
+          const right = cur.slice(i + 1).trim();
+          if (left && left === right) {
+            cur = left;
+            collapsed = true;
+            break;
+          }
+        }
+      }
+      if (!collapsed) break;
+    }
+    return cur;
+  }
+
+  const MCP_ENTITY_KIND_ZH = {
+    prompt: '提示词',
+    tool: '工具',
+    resource: '资源'
+  };
+
+  function translateMcpErrorDetail(raw, depth = 0) {
+    const s = String(raw || '').trim();
+    if (!s) return raw;
+    if (depth > 6) return s;
+
+    let body = s;
+    let errorId = '';
+    const errIdMatch = body.match(/\s*\(error ID:\s*([^)]+)\)\s*$/i);
+    if (errIdMatch) {
+      errorId = errIdMatch[1].trim();
+      body = body.slice(0, errIdMatch.index).trim();
+    }
+    const withErrId = (out) => (errorId ? `${out}（错误 ID：${errorId}）` : out);
+
+    body = dedupeRepeatedErrorChain(normalizeKey(body));
+    if (!body) return errorId ? `错误 ID：${errorId}` : s;
+
+    const exact = lookupExact(body, body);
+    if (exact) return withErrId(exact);
+
+    // 1. gRPC / ConnectRPC 状态码前缀（不回环调用 translateAuthErrorDetail）
+    let m = body.match(/^\[(unavailable|deadline_exceeded|unauthenticated|permission_denied|canceled|cancelled|internal|invalid_argument|failed_precondition|resource_exhausted|not_found|aborted|unknown)\]\s+(.+)$/i);
+    if (m) {
+      const codeZh = AUTH_RPC_CODE_MAP[m[1].toLowerCase()] || m[1];
+      return withErrId(`[${codeZh}] ${translateMcpErrorDetail(m[2], depth + 1)}`);
+    }
+
+    // 2. 官方 Antigravity Go 语言服务器与 MCP Go SDK 外层错误包装（支持递归解包）
+    m = body.match(/^failed to get prompt:\s*(.+)$/i);
+    if (m) {
+      const innerClean = dedupeRepeatedErrorChain(m[1]);
+      if (/^failed to get prompt\s+[^\s:]+\s+from\s+[^\s:]+:/i.test(innerClean)) {
+        return withErrId(translateMcpErrorDetail(innerClean, depth + 1));
+      }
+      return withErrId(`获取提示词失败：${translateMcpErrorDetail(innerClean, depth + 1)}`);
+    }
+    m = body.match(/^failed to get prompt\s+([^\s:]+)\s+from\s+([^\s:]+):\s*(.+)$/i);
+    if (m) {
+      return withErrId(`从 ${m[2]} 获取提示词 ${m[1]} 失败：${translateMcpErrorDetail(m[3], depth + 1)}`);
+    }
+    m = body.match(/^failed to list prompts(?::\s*(.+))?$/i);
+    if (m) {
+      return withErrId(m[1] ? `获取提示词列表失败：${translateMcpErrorDetail(m[1], depth + 1)}` : '获取提示词列表失败');
+    }
+    m = body.match(/^failed to call MCP App tool\s+([^\s:]+)(?::\s*(.+))?$/i);
+    if (m) {
+      return withErrId(m[2] ? `调用 MCP 应用工具 ${m[1]} 失败：${translateMcpErrorDetail(m[2], depth + 1)}` : `调用 MCP 应用工具 ${m[1]} 失败`);
+    }
+    m = body.match(/^failed to call MCP tool\s+([^\s:]+)\s+for an app(?::\s*(.+))?$/i);
+    if (m) {
+      return withErrId(m[2] ? `为应用调用 MCP 工具 ${m[1]} 失败：${translateMcpErrorDetail(m[2], depth + 1)}` : `为应用调用 MCP 工具 ${m[1]} 失败`);
+    }
+    m = body.match(/^failed to read MCP App resource(?::\s*(.+))?$/i);
+    if (m) {
+      return withErrId(m[1] ? `读取 MCP 应用资源失败：${translateMcpErrorDetail(m[1], depth + 1)}` : '读取 MCP 应用资源失败');
+    }
+    m = body.match(/^failed to read resource\s+([^\s:]+)(?::\s*(.+))?$/i);
+    if (m) {
+      return withErrId(m[2] ? `读取资源 ${m[1]} 失败：${translateMcpErrorDetail(m[2], depth + 1)}` : `读取资源 ${m[1]} 失败`);
+    }
+    m = body.match(/^failed to get mcp instance for provider\s+"?([^":]+)"?(?::\s*(.+))?$/i);
+    if (m) {
+      return withErrId(m[2] ? `获取提供方“${m[1]}”的 MCP 实例失败：${translateMcpErrorDetail(m[2], depth + 1)}` : `获取提供方“${m[1]}”的 MCP 实例失败`);
+    }
+    m = body.match(/^failed to get mcp instance(?::\s*(.+))?$/i);
+    if (m) {
+      return withErrId(m[1] ? `获取 MCP 实例失败：${translateMcpErrorDetail(m[1], depth + 1)}` : '获取 MCP 实例失败');
+    }
+    m = body.match(/^calling\s+"([A-Za-z0-9_./-]+)":\s*(.+)$/i);
+    if (m) {
+      return withErrId(`调用 "${m[1]}" 出错：${translateMcpErrorDetail(m[2], depth + 1)}`);
+    }
+    m = body.match(/^calling\s+"([A-Za-z0-9_./-]+)"$/i);
+    if (m) {
+      return withErrId(`调用 "${m[1]}" 出错`);
+    }
+    m = body.match(/^jsonrpc2:\s*code\s+(-?\d+):\s*(.+)$/i);
+    if (m) {
+      return withErrId(`JSON-RPC 错误 (${m[1]})：${translateMcpErrorDetail(m[2], depth + 1)}`);
+    }
+    m = body.match(/^RPC error in\s+([^\s(]+)$/i);
+    if (m) {
+      return withErrId(`${m[1]} 发生 RPC 错误`);
+    }
+    m = body.match(/^MCP server connection closed unexpectedly for\s+([^\s:]+):\s*(.+)$/i);
+    if (m) {
+      return withErrId(`MCP 服务 ${m[1]} 连接意外断开：${translateMcpErrorDetail(m[2], depth + 1)}`);
+    }
+    if (/^MCP server connection closed unexpectedly without explicit error\.?$/i.test(body)) {
+      return withErrId('MCP 服务连接意外断开（未返回具体错误）');
+    }
+    m = body.match(/^server name\s+([^\s:]+)\s+failed to load:\s*(.+)$/i);
+    if (m) {
+      return withErrId(`MCP 服务 ${m[1]} 加载失败：${translateMcpErrorDetail(m[2], depth + 1)}`);
+    }
+
+    // 3. 官方 Antigravity Go 语言服务器 MCP 服务/工具/资源状态错误
+    m = body.match(/^mcp server\s+"([^"]+)"\s+is not ready\s*\(status\s+([^)]+)\)\.?$/i);
+    if (m) return withErrId(`MCP 服务“${m[1]}”尚未就绪（状态：${m[2]}）`);
+    m = body.match(/^mcp server\s+"?([^"]+)"?\s+(?:is\s+)?not ready\.?$/i);
+    if (m) return withErrId(`MCP 服务“${m[1]}”尚未就绪`);
+    m = body.match(/^mcp server\s+"?([^"]+)"?\s+is disabled\.?$/i);
+    if (m) return withErrId(`MCP 服务“${m[1]}”已禁用`);
+    m = body.match(/^server\s+"([^"]+)"\s+not found in config\.?$/i);
+    if (m) return withErrId(`配置中未找到服务“${m[1]}”`);
+    m = body.match(/^server\s+"([^"]+)"\s+not found in server states\.?$/i);
+    if (m) return withErrId(`服务状态中未找到服务“${m[1]}”`);
+    m = body.match(/^(?:mcp\s+)?server(?:\s+name)?\s+"?([^":]+)"?\s+not found\.?$/i);
+    if (m) return withErrId(`未找到 MCP 服务“${m[1]}”`);
+    m = body.match(/^mcp server\s+"([^"]+)"\s+has no resource\s+"([^"]+)"\.?$/i);
+    if (m) return withErrId(`MCP 服务“${m[1]}”不包含资源“${m[2]}”`);
+    m = body.match(/^MCP server\s+([^\s]+)\s+does not have any resources\.?$/i);
+    if (m) return withErrId(`MCP 服务 ${m[1]} 没有任何资源`);
+    m = body.match(/^mcp server\s+"([^"]+)"\s+does not declare an MCP App\.?$/i);
+    if (m) return withErrId(`MCP 服务“${m[1]}”未声明 MCP 应用`);
+    m = body.match(/^mcp server\s+"([^"]+)"\s+has no enabled MCP App with resource\s+"([^"]+)"\.?$/i);
+    if (m) return withErrId(`MCP 服务“${m[1]}”未启用包含资源“${m[2]}”的 MCP 应用`);
+    m = body.match(/^mcp server\s+"([^"]+)"\s+is not visible to apps\.?$/i);
+    if (m) return withErrId(`MCP 服务“${m[1]}”对应用不可见`);
+    m = body.match(/^MCP server\s+"([^"]+)"\s+is not in your organization's allowlist\.?$/i);
+    if (m) return withErrId(`MCP 服务“${m[1]}”不在你所在组织的允许列表中`);
+    m = body.match(/^MCP server\s+([^\s]+)\s+rejected the credential\s*\(HTTP\s+(\d+)\)\.?$/i);
+    if (m) return withErrId(`MCP 服务 ${m[1]} 拒绝了凭据（HTTP ${m[2]}）`);
+    m = body.match(/^MCP server\s+([^\s]+)\s+does not support OAuth sign-in\.?$/i);
+    if (m) return withErrId(`MCP 服务 ${m[1]} 不支持 OAuth 登录`);
+    m = body.match(/^tool\s+"([^"]+)"\s+not found on (?:mcp server|client provider)\s+"([^"]+)"\.?$/i);
+    if (m) return withErrId(`在“${m[2]}”上未找到工具“${m[1]}”`);
+    m = body.match(/^tool\s+([^\s]+)\s+not found on provider\s+([^\s]+)\.?$/i);
+    if (m) return withErrId(`在提供方 ${m[2]} 上未找到工具 ${m[1]}`);
+    m = body.match(/^tool\s+"([^"]+)"\s+on mcp server\s+"([^"]+)"\s+is disabled\.?$/i);
+    if (m) return withErrId(`MCP 服务“${m[2]}”上的工具“${m[1]}”已禁用`);
+    m = body.match(/^tool\s+([^\s]+)\s+is not enabled for server\s+([^\s]+)\.?$/i);
+    if (m) return withErrId(`服务 ${m[2]} 未启用工具 ${m[1]}`);
+    m = body.match(/^tool\s+"([^"]+)"\s+on mcp server\s+"([^"]+)"\s+does not declare an MCP App\.?$/i);
+    if (m) return withErrId(`MCP 服务“${m[2]}”上的工具“${m[1]}”未声明 MCP 应用`);
+    m = body.match(/^tool\s+"([^"]+)"\s+on mcp server\s+"([^"]+)"\s+is not visible to apps\.?$/i);
+    if (m) return withErrId(`MCP 服务“${m[2]}”上的工具“${m[1]}”对应用不可见`);
+    if (/^tool arguments must be a JSON object\.?$/i.test(body)) return withErrId('工具参数必须是 JSON 对象');
+    if (/^media content in prompt is not yet supported\.?$/i.test(body)) return withErrId('暂不支持在提示词中包含媒体内容');
+    if (/^prompt content part must specify text\.?$/i.test(body)) return withErrId('提示词内容片段必须指定文本');
+    m = body.match(/^resource\s+([^\s]+)\s+is empty\.?$/i);
+    if (m) return withErrId(`资源 ${m[1]} 为空`);
+    m = body.match(/^resource\s+([^\s]+)\s+returned no matching contents\.?$/i);
+    if (m) return withErrId(`资源 ${m[1]} 未返回匹配内容`);
+    m = body.match(/^resource\s+([^\s]+)\s+has unsupported MIME type\s+"([^"]+)",\s*want\s+"([^"]+)"\.?$/i);
+    if (m) return withErrId(`资源 ${m[1]} 的 MIME 类型“${m[2]}”不受支持，预期为“${m[3]}”`);
+    m = body.match(/^resource\s+([^\s]+)\s+is\s+(\d+)\s+bytes,\s*exceeds limit of\s+(\d+)\.?$/i);
+    if (m) return withErrId(`资源 ${m[1]} 大小为 ${m[2]} 字节，超过 ${m[3]} 字节上限`);
+    m = body.match(/^resource\s+([^\s]+)\s+has no owning plugin\.?$/i);
+    if (m) return withErrId(`资源 ${m[1]} 没有所属插件`);
+
+    // 4. 跨第三方 MCP 服务 / 常见 MCP SDK 可复用错误模式（不绑定特定插件名或参数名）
+    m = body.match(/^(prompt|tool|resource)\s+([`"']?)([^`"'\s]+)\2\s+needs\s+(?:the\s+)?([`"']?)([^`"'\s]+)\4\s+(?:argument|parameter)s?\.?$/i);
+    if (m) {
+      const kindZh = MCP_ENTITY_KIND_ZH[m[1].toLowerCase()] || m[1];
+      return withErrId(`${kindZh} ${m[2]}${m[3]}${m[2]} 缺少必需参数 ${m[4]}${m[5]}${m[4]}`);
+    }
+    m = body.match(/^(prompt|tool|resource)\s+([`"']?)([^`"'\s]+)\2\s+(?:is\s+)?missing\s+(?:the\s+)?(?:required\s+)?(?:argument|parameter)s?:?\s+(.+)$/i);
+    if (m) {
+      const kindZh = MCP_ENTITY_KIND_ZH[m[1].toLowerCase()] || m[1];
+      return withErrId(`${kindZh} ${m[2]}${m[3]}${m[2]} 缺少必需参数：${m[4].trim()}`);
+    }
+    m = body.match(/^(?:missing\s+)?required\s+(?:argument|parameter)s?(?:\s+missing)?:\s*(.+)$/i);
+    if (m) return withErrId(`缺少必需参数：${m[1].trim()}`);
+    m = body.match(/^missing\s+required\s+(?:argument|parameter)\s+([`"']?)([^`"'\s]+)\1\.?$/i);
+    if (m) return withErrId(`缺少必需参数 ${m[1]}${m[2]}${m[1]}`);
+    m = body.match(/^(?:required\s+)?(?:argument|parameter)\s+([`"']?)([^`"'\s]+)\1\s+(?:is\s+)?(?:required|missing)\.?$/i);
+    if (m) return withErrId(`缺少必需参数 ${m[1]}${m[2]}${m[1]}`);
+    m = body.match(/^unknown\s+(prompt|tool|resource)(?::\s*|\s+)([`"']?)([^`"'\s]+)\2\.?$/i);
+    if (m) {
+      const kindZh = MCP_ENTITY_KIND_ZH[m[1].toLowerCase()] || m[1];
+      return withErrId(`未知${kindZh}：${m[2]}${m[3]}${m[2]}`);
+    }
+    m = body.match(/^(prompt|tool|resource)\s+([`"']?)([^`"'\s]+)\2\s+not found\.?$/i);
+    if (m) {
+      const kindZh = MCP_ENTITY_KIND_ZH[m[1].toLowerCase()] || m[1];
+      return withErrId(`未找到${kindZh} ${m[2]}${m[3]}${m[2]}`);
+    }
+    m = body.match(/^Resource not found(?::\s*(.+))?\.?$/i);
+    if (m) return withErrId(m[1] ? `未找到资源：${m[1].trim()}` : '未找到资源');
+    m = body.match(/^Invalid (?:params|arguments?)(?::\s*(.+))?\.?$/i);
+    if (m) return withErrId(m[1] ? `参数无效：${translateMcpErrorDetail(m[1], depth + 1)}` : '参数无效');
+    m = body.match(/^Method\s+"([^"]+)"\s+not found\.?$/i);
+    if (m) return withErrId(`未找到方法“${m[1]}”`);
+    m = body.match(/^Method not found(?::\s*(.+))?\.?$/i);
+    if (m) return withErrId(m[1] ? `未找到方法：${m[1].trim()}` : '未找到方法');
+    if (/^Server not initialized\.?$/i.test(body)) return withErrId('服务尚未初始化');
+    if (/^Client not initialized\.?$/i.test(body)) return withErrId('客户端尚未初始化');
+    if (/^context deadline exceeded\.?$/i.test(body)) return withErrId('请求超时（context deadline exceeded）');
+    if (/^context cance(?:l|ll)ed\.?$/i.test(body)) return withErrId('请求已取消');
+    if (/^(?:Request )?timed out\.?$/i.test(body)) return withErrId('请求超时');
+    if (/^connection closed\.?$/i.test(body)) return withErrId('连接已关闭');
+    if (/^(?:unexpected )?EOF$/i.test(body)) return withErrId('连接意外中断（EOF）');
+    if (/^broken pipe\.?$/i.test(body)) return withErrId('连接管道已断开');
+    m = body.match(/^Internal error(?::\s*(.+))?\.?$/i);
+    if (m) return withErrId(m[1] ? `内部错误：${translateMcpErrorDetail(m[1], depth + 1)}` : '内部错误');
+    m = body.match(/^Parse error(?::\s*(.+))?\.?$/i);
+    if (m) return withErrId(m[1] ? `解析错误：${translateMcpErrorDetail(m[1], depth + 1)}` : '解析错误');
+
+    // 5. 回落到通用网络/认证错误翻译器
+    const authZh = translateAuthErrorDetail(body);
+    return withErrId(authZh);
+  }
+
   const DYNAMIC_RULES = [
     // 文件变更、代码行统计、会话数、预算与工具计数
     [/^(\d+)\s+files?\s+changed$/i, '$1 个文件已更改'],
@@ -2039,13 +2279,28 @@ function createDynamicRules(helpers) {
     [/^The\s+(.+?)\s+MCP server requires configuration parameters before it can be started\.?$/i, '$1 MCP 服务需要先配置参数才能启动。'],
     [/^The MCP server "(.+?)"(?:\s+from plugin "(.+?)")?\s+failed to start\.?$/i, (_, srv, plugin) => plugin ? `插件“${plugin}”中的 MCP 服务“${srv}”启动失败。` : `MCP 服务“${srv}”启动失败。`],
     [/^Server "(.+?)" not found in config$/i, '配置中未找到服务“$1”'],
-    [/^MCP error\s+([^:]+):\s*(.+)$/i, 'MCP 错误 $1：$2'],
-    [/^MCP error:\s*(.+)$/i, (_, e) => `MCP 错误：${translateAuthErrorDetail(e)}`],
-    [/^Added MCP server "([^"]+)",\s*but it failed to start:\s*(.+)$/i, '已添加 MCP 服务“$1”，但启动失败：$2'],
+    [/^MCP error\s+([^:]+):\s*(.+)$/i, (_, code, detail) => `MCP 错误 ${code}：${translateMcpErrorDetail(detail)}`],
+    [/^MCP error:\s*(.+)$/i, (_, e) => `MCP 错误：${translateMcpErrorDetail(e)}`],
+    [/^Added MCP server "([^"]+)",\s*but it failed to start:\s*(.+)$/i, (_, s, e) => `已添加 MCP 服务“${s}”，但启动失败：${translateMcpErrorDetail(e)}`],
     [/^Added\s+(.+?),\s*but it failed to start$/i, '已添加“$1”，但启动失败'],
-    [/^Error (deleting|disconnecting|installing|refreshing|restarting|signing in to|toggling) MCP servers?:\s*(.+)$/i, (_, a, e) => `${({ deleting: '删除', disconnecting: '断开', installing: '安装', refreshing: '刷新', restarting: '重启', 'signing in to': '登录', toggling: '启停' })[a.toLowerCase()]} MCP 服务时出错：${e}`],
-    [/^Failed to (remove|turn on|turn off|start sign-in to)\s+(.+?):\s*(.+)$/i, (_, a, s, e) => `${({ remove: '移除', 'turn on': '开启', 'turn off': '关闭', 'start sign-in to': '开始登录' })[a.toLowerCase()]}“${s}”失败：${e}`],
-    [/^Error restarting\s+(.+?):\s*(.+)$/i, '重启 $1 时出错：$2'],
+    [/^Error (deleting|disconnecting|installing|refreshing|restarting|signing in to|toggling) MCP servers?:\s*(.+)$/i, (_, a, e) => `${({ deleting: '删除', disconnecting: '断开', installing: '安装', refreshing: '刷新', restarting: '重启', 'signing in to': '登录', toggling: '启停' })[a.toLowerCase()]} MCP 服务时出错：${translateMcpErrorDetail(e)}`],
+    [/^Failed to (remove|turn on|turn off|start sign-in to)\s+(.+?):\s*(.+)$/i, (_, a, s, e) => `${({ remove: '移除', 'turn on': '开启', 'turn off': '关闭', 'start sign-in to': '开始登录' })[a.toLowerCase()]}“${s}”失败：${translateMcpErrorDetail(e)}`],
+    [/^Error restarting\s+(.+?):\s*(.+)$/i, (_, s, e) => `重启 ${s} 时出错：${translateMcpErrorDetail(e)}`],
+    [/^Failed to get prompt:\s*(.+)$/i, (m) => translateMcpErrorDetail(m)],
+    [/^Failed to get prompt\s+([^\s:]+)\s+from\s+([^\s:]+):\s*(.+)$/i, (m) => translateMcpErrorDetail(m)],
+    [/^Failed to list prompts:\s*(.+)$/i, (m) => translateMcpErrorDetail(m)],
+    [/^Failed to load MCP servers:\s*(.+)$/i, (_, e) => `加载 MCP 服务失败：${translateMcpErrorDetail(e)}`],
+    [/^Failed to write MCP config:\s*(.+)$/i, (_, e) => `写入 MCP 配置失败：${translateMcpErrorDetail(e)}`],
+    [/^Failed to add server:\s*(.+)$/i, (_, e) => `添加服务失败：${translateMcpErrorDetail(e)}`],
+    [/^Failed to (?:call MCP App tool|call MCP tool|read MCP App resource|read resource|get mcp instance)\b.+$/i, (m) => translateMcpErrorDetail(m)],
+    [/^Calling\s+"([A-Za-z0-9_./-]+)":\s*(.+)$/i, (m) => translateMcpErrorDetail(m)],
+    [/^RPC error in\s+([^\s(]+)\s*\(error ID:\s*([^)]+)\)$/i, (m) => translateMcpErrorDetail(m)],
+    [/^Error ID:\s*(.+)$/i, '错误 ID：$1'],
+    [/^MCP server\s+(?:"[^"]+"\s+(?:is not ready|is disabled|not found|has no |does not declare|is not visible|is not in your organization's allowlist)|[^\s]+\s+(?:not found|not ready|does not have any resources|does not support OAuth sign-in|rejected the credential)|connection closed unexpectedly\b).*$/i, (m) => translateMcpErrorDetail(m)],
+    [/^Server(?:\s+name)?\s+"?[^":]+"?\s+(?:not found(?:\s+in\s+(?:config|server states))?(?:\s*\(error ID:\s*[^)]+\))?|failed to load:\s*.+)$/i, (m) => translateMcpErrorDetail(m)],
+    [/^Tool\s+(?:"[^"]+"\s+(?:not found on (?:mcp server|client provider)\s+"[^"]+"|on mcp server\s+"[^"]+"\s+(?:is disabled|does not declare an MCP App|is not visible to apps))|[^\s]+\s+(?:not found on provider\s+[^\s]+|is not enabled for server\s+[^\s]+)|[`"']?[^`"'\s]+[`"']?\s+(?:needs\s+(?:the\s+)?[`"']?[^`"'\s]+[`"']?\s+(?:argument|parameter)s?|(?:is\s+)?missing\s+(?:the\s+)?(?:required\s+)?(?:argument|parameter)s?:?\s+.+|not found))(?:\s*\(error ID:\s*[^)]+\))?$/i, (m) => translateMcpErrorDetail(m)],
+    [/^Prompt\s+[`"']?[^`"'\s]+[`"']?\s+(?:needs\s+(?:the\s+)?[`"']?[^`"'\s]+[`"']?\s+(?:argument|parameter)s?|(?:is\s+)?missing\s+(?:the\s+)?(?:required\s+)?(?:argument|parameter)s?:?\s+.+|not found)(?:\s*\(error ID:\s*[^)]+\))?$/i, (m) => translateMcpErrorDetail(m)],
+    [/^Resource\s+[^\s]+\s+(?:is empty|returned no matching contents|has unsupported MIME type\s+"[^"]+",\s*want\s+"[^"]+"|is\s+\d+\s+bytes,\s*exceeds limit of\s+\d+|has no owning plugin|not found)(?:\s*\(error ID:\s*[^)]+\))?$/i, (m) => translateMcpErrorDetail(m)],
     [/^MCP server "([^"]+)"\s+(does not have a remote configuration|does not have a supported configuration|does not have any installation commands|not found in the store)\.$/i, (_, s, w) => `MCP 服务“${s}”${({ 'does not have a remote configuration': '没有远程配置', 'does not have a supported configuration': '没有受支持的配置', 'does not have any installation commands': '没有任何安装命令', 'not found in the store': '在商店中未找到' })[w.toLowerCase()]}。`],
     [/^No installation command found for MCP server "([^"]+)"\.$/i, '未找到 MCP 服务“$1”的安装命令。'],
     [/^An MCP server with this URL is already configured:\s*(.+?)\.$/i, '已配置使用此 URL 的 MCP 服务：$1。'],

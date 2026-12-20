@@ -277,12 +277,14 @@ function translateSplitTextNode(node, val, parent) {
     return ' 如果以后可能还需要它，请先将该文件夹复制到其他位置。';
   }
 
-  // 22. 设置页“模型与用量”中拆分的 "Your Plan: " + "Free"
+  // 22. 设置页“模型与用量”与登录前套餐选择卡片中拆分的 "Free"
   const freePlanMatch = val.match(/^(\s*)Free(\s*)$/i);
   if (
     freePlanMatch &&
-    node.previousSibling &&
-    /^(?:Your Plan:|当前套餐：)\s*$/i.test(node.previousSibling.textContent || '')
+    (
+      (node.previousSibling && /^(?:Your Plan:|当前套餐：)\s*$/i.test(node.previousSibling.textContent || '')) ||
+      (parent.closest && parent.closest('[data-testid="select-plan-card"], [data-testid="select-plan-row"]'))
+    )
   ) {
     return `${freePlanMatch[1]}免费版${freePlanMatch[2]}`;
   }
@@ -368,12 +370,13 @@ function translateSplitTextNode(node, val, parent) {
   if (val === 'Sign-in failed: ' && node.nextSibling) {
     return '登录失败：';
   }
+  const tosAndMatch = val.match(/^(\s*)and(\s*)$/);
   if (
-    val === 'and' &&
+    tosAndMatch &&
     /Terms of Service|服务条款/.test(parentText) &&
     /Privacy Policy|隐私权政策|隐私政策/.test(parentText)
   ) {
-    return '和';
+    return `${tosAndMatch[1]}和${tosAndMatch[2]}`;
   }
   if (val === '. ' && /Learn more by visiting our|如需了解更多，请访问我们的/.test(parentText)) {
     const prevText = node.previousSibling ? (node.previousSibling.textContent || '').trim() : '';
@@ -573,7 +576,7 @@ function translateSplitTextNode(node, val, parent) {
   if (val === 'Use this option if your administrator has provided you with a Google Cloud ') {
     return '如果你的管理员向你提供了 Google Cloud ';
   }
-  if (val === ' URL' && /Workforce Identity Federation/.test(parentText)) {
+  if (val === ' URL' && /Workforce Identity Federation|员工身份联合/.test(parentText)) {
     return ' URL，请使用此选项';
   }
 
